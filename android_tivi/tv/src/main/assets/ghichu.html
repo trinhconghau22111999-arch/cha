@@ -1533,6 +1533,26 @@ ed.addEventListener('keydown',function(e){
   goCell(n,k==='ArrowLeft'||k==='ArrowUp');
 },true);
 
+/* Tab (bàn phím Bluetooth) ở ĐẦU HÀNG chữ thường (ngoài bảng): chèn khoảng cách bằng 10 lần phím cách */
+ed.addEventListener('keydown',function(e){
+  if(e.key!=='Tab'||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||csel.drag)return;
+  if(csel.cells.length&&csel.cells.every(function(c){return ed.contains(c)}))return;   /* đang chọn ô bảng: để bộ xử lý bảng lo */
+  var s=getSelection();
+  if(!s.rangeCount||!s.isCollapsed||!ed.contains(s.anchorNode))return;
+  if(cellOf(s.anchorNode))return;                                                       /* trong ô bảng: Tab nhảy ô như cũ */
+  var a=s.anchorNode,ao=s.anchorOffset,atStart=false;
+  try{
+    s.modify('extend','backward','lineboundary');
+    atStart=s.isCollapsed;                                                              /* không có gì giữa đầu hàng và con trỏ */
+    s.collapse(a,ao);                                                                   /* trả con trỏ về chỗ cũ */
+  }catch(x){try{s.collapse(a,ao)}catch(y){}return}
+  if(!atStart)return;
+  e.preventDefault();e.stopPropagation();
+  uOp();
+  document.execCommand('insertText',false,Array(11).join('\u00a0'));
+  schedule();
+},true);
+
 /* ---- tách ô đã gộp ---- */
 function splitCells(list){
   var any=list.filter(function(td){return ed.contains(td)&&(td.colSpan>1||td.rowSpan>1)});

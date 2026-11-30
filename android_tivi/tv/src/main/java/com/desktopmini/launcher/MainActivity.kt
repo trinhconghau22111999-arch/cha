@@ -663,6 +663,12 @@ class MainActivity : Activity(), FullscreenHost {
     // Bàn phím / remote vật lý: đưa thẳng vào bộ xử lý ô chọn của app trước khi View nào đó (WebView, nút...) kịp nuốt Enter.
     // Phím giả lập trong app (deviceId ảo) đi đường cũ để không bị lặp.
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Đang gõ chữ trong ô nhập (EditText) bằng bàn phím vật lý/Bluetooth: ◀ ▶ dời con trỏ giữa các ký tự, không đi vào bộ xử lý remote
+        if ((event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) &&
+            event.deviceId != android.view.KeyCharacterMap.VIRTUAL_KEYBOARD &&
+            barFocus < 0 && !menuOpen() && rootView.findFocus() is android.widget.EditText) {
+            return if (rootInOverlay) forwardPhysicalTypingKey(event) else super.dispatchKeyEvent(event)
+        }
         if (physicalTelex(event)) return true
         if (event.deviceId != android.view.KeyCharacterMap.VIRTUAL_KEYBOARD && keyName(event.keyCode) != null) {
             val handled = if (event.action == KeyEvent.ACTION_DOWN) onKeyDown(event.keyCode, event)
@@ -770,6 +776,8 @@ class MainActivity : Activity(), FullscreenHost {
         if (event.deviceId == android.view.KeyCharacterMap.VIRTUAL_KEYBOARD) return false
         if (barFocus >= 0 || menuOpen()) return false
         val kc = event.keyCode
+        // ◀ ▶ ở mọi trang (Trình duyệt, YouTube, Ái Kara, ô nhập...): đang gõ chữ thì dời con trỏ giữa các ký tự
+        if ((kc == KeyEvent.KEYCODE_DPAD_LEFT || kc == KeyEvent.KEYCODE_DPAD_RIGHT) && mode != 6) return forwardCaretArrow(event)
         val typing = event.isPrintingKey || event.unicodeChar != 0 ||
             kc == KeyEvent.KEYCODE_DEL || kc == KeyEvent.KEYCODE_FORWARD_DEL || kc == KeyEvent.KEYCODE_TAB ||
             kc == KeyEvent.KEYCODE_SPACE || kc == KeyEvent.KEYCODE_MOVE_HOME || kc == KeyEvent.KEYCODE_MOVE_END ||
@@ -785,6 +793,36 @@ class MainActivity : Activity(), FullscreenHost {
                 if (!target.hasFocus()) target.requestFocus()
                 target.dispatchKeyEvent(event)
                 true
+            }
+        } catch (e: Exception) { false }
+    }
+
+    /** Trang web có đang có ô gõ chữ (input / textarea / contenteditable) được chọn không. */
+    private val CARET_TYPING_JS = "(function(){try{var a=document.activeElement;" +
+        "while(a&&a.tagName==='IFRAME'&&a.contentDocument&&a.contentDocument.activeElement)a=a.contentDocument.activeElement;" +
+        "return !!(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.isContentEditable));}catch(e){return false}})()"
+
+    /**
+     * ◀ ▶ của bàn phím vật lý khi giao diện nằm trong cửa sổ trợ năng nổi: ô EditText đang chọn nhận phím thẳng;
+     * trang web chỉ nhận khi đang có ô gõ chữ (để không làm trang nhảy ô chọn / cuộn ngang khi không gõ).
+     */
+    private fun forwardCaretArrow(event: KeyEvent): Boolean {
+        return try {
+            val f = rootView.findFocus()
+            if (f is android.widget.EditText) {
+                f.dispatchKeyEvent(event)
+                true
+            } else {
+                val wv = currentWebForKeys()
+                if (wv == null) false else {
+                    val copy = KeyEvent.changeAction(event, event.action)
+                    wv.evaluateJavascript(CARET_TYPING_JS) { r ->
+                        if (r == "true") {
+                            try { if (!wv.hasFocus()) wv.requestFocus(); wv.dispatchKeyEvent(copy) } catch (e: Exception) { }
+                        }
+                    }
+                    true
+                }
             }
         } catch (e: Exception) { false }
     }
