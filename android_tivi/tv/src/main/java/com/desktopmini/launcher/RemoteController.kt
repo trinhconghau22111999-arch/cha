@@ -46,6 +46,28 @@ class RemoteController(
     /** Dat boi MainActivity: phim ▲▼◀▶ OK di qua o chon cua trang dang mo (YouTube: tung video; TV: dai/kenh). true = da xu ly. */
     var onKey: ((String) -> Boolean)? = null
 
+    /** Dat boi MainActivity: ban phim ao dang hien (null = khong co). Con tro nam tren ban phim thi chi ban phim nhan chuot, khong xuyen xuong trang ben duoi. */
+    var shield: (() -> View?)? = null
+
+    /** Ban phim ao neu diem (x,y) (toa do [root]) nam trong no, nguoc lai null. */
+    private fun shieldAt(x: Float, y: Float): View? {
+        val v = shield?.invoke() ?: return null
+        if (v.visibility != View.VISIBLE || v.width <= 0 || v.height <= 0 || v.parent == null) return null
+        val a = IntArray(2); val b = IntArray(2)
+        v.getLocationInWindow(a); root.getLocationInWindow(b)
+        val l = (a[0] - b[0]).toFloat(); val t = (a[1] - b[1]).toFloat()
+        return if (x >= l && x <= l + v.width && y >= t && y <= t + v.height) v else null
+    }
+
+    /** Gui su kien cham/chuot: tren ban phim ao thi gui THANG vao ban phim; con lai gui vao [root]. */
+    private fun deliver(ev: MotionEvent, target: View?) {
+        if (target == null) { root.dispatchTouchEvent(ev); return }
+        val a = IntArray(2); val b = IntArray(2)
+        target.getLocationInWindow(a); root.getLocationInWindow(b)
+        ev.offsetLocation(-(a[0] - b[0]).toFloat(), -(a[1] - b[1]).toFloat())
+        target.dispatchTouchEvent(ev)
+    }
+
     /** Dat boi MainActivity: vuot 2 ngon cuon danh sach native (chon dai / kenh TV). true = da cuon. */
     var onScroll: ((Int) -> Boolean)? = null
 
@@ -122,6 +144,7 @@ class RemoteController(
             "dragend" -> endDrag()
             "longclick" -> { showCursor(); longTap() }       // chuột phải / nhấn giữ tại con trỏ
             "scroll" -> {
+                if (shieldAt(cx, cy) != null) return          // con tro tren ban phim ao: khong cuon trang nam duoi
                 val dy = o.optInt("dy")
                 if (onScroll?.invoke(-dy * 2) != true) queueScroll(-dy * 2)
             }
@@ -289,9 +312,14 @@ class RemoteController(
         } else {
             MotionEvent.obtain(t, t, action, cx, cy, 0).also { it.source = android.view.InputDevice.SOURCE_TOUCHSCREEN }
         }
-        root.dispatchTouchEvent(ev)
+        if (action == MotionEvent.ACTION_DOWN) dragShield = shieldAt(cx, cy)
+        val target = dragShield
+        deliver(ev, target)
         ev.recycle()
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) dragShield = null
     }
+
+    private var dragShield: View? = null
 
     private fun tap(x: Float = cx, y: Float = cy) {
         val t = SystemClock.uptimeMillis()
@@ -299,8 +327,9 @@ class RemoteController(
         val up = MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, x, y, 0)
         down.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
         up.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
-        root.dispatchTouchEvent(down)
-        ui.postDelayed({ root.dispatchTouchEvent(up); up.recycle() }, 60)
+        val target = shieldAt(x, y)          // chot dich luc nhan xuong: nhan va nha cung mot noi
+        deliver(down, target)
+        ui.postDelayed({ deliver(up, target); up.recycle() }, 60)
         down.recycle()
     }
 
@@ -309,13 +338,14 @@ class RemoteController(
         val t = SystemClock.uptimeMillis()
         val down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0)
         down.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
-        root.dispatchTouchEvent(down)
+        val target = shieldAt(x, y)
+        deliver(down, target)
         down.recycle()
         ui.postDelayed({
             val u = SystemClock.uptimeMillis()
             val up = MotionEvent.obtain(t, u, MotionEvent.ACTION_UP, x, y, 0)
             up.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
-            root.dispatchTouchEvent(up); up.recycle()
+            deliver(up, target); up.recycle()
         }, 1000)
     }
 

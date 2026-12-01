@@ -179,6 +179,11 @@ class MiniKeyboard(
             cornerRadius = dp(10).toFloat(); setColor(0xEE0A0D16.toInt()); setStroke(dp(2), 0xFF00E5FF.toInt())
         }
         view.isClickable = true            // nuốt chạm trên bàn phím, không rơi xuống trang bên dưới
+        // Chuột thật / con trỏ ảo: bàn phím nuốt LUÔN rê chuột (hover), lăn chuột và nhấn nút chuột ở khoảng trống,
+        // nên chỉ các phím trong bàn phím nhận chuột, không xuyên xuống trang/nền phía dưới.
+        view.setOnTouchListener { _, _ -> true }
+        view.setOnHoverListener { _, _ -> true }
+        view.setOnGenericMotionListener { _, _ -> true }
         if (android.os.Build.VERSION.SDK_INT >= 21) view.elevation = dp(8).toFloat()
 
         // Thanh trên: kéo để di chuyển, ✕ để đóng

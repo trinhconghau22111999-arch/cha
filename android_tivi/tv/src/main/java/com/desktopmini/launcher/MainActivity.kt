@@ -461,6 +461,7 @@ class MainActivity : Activity(), FullscreenHost {
         }
         root.addView(floatBack, FrameLayout.LayoutParams(-2, -2).also { it.leftMargin = dp(8); it.topMargin = dp(8) })
         remote = RemoteController(this, root, { if (mode == 1) tv?.activeWeb else if (mode == 2) yt?.web else if (mode == 4) aikara?.web else if (mode == 5) browser?.currentWebView else if (mode == 6) notes?.web else null }, { remoteVoice(it) })
+        remote.shield = { kb?.view }
         remote.onNext = { mode == 1 && (tv?.nextChannel() == true) }
         remote.onBack = { goBack() }
         remote.onScroll = { d -> mode == 1 && tv?.scrollList(d) == true }
