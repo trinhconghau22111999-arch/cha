@@ -28,8 +28,10 @@ import java.io.FileOutputStream
 import java.util.zip.ZipInputStream
 
 /**
- * Màn hình "Tệp": liệt kê mọi tệp nhận về (và ghi hình) còn trên máy, tức là trong vòng 1 giờ gần đây
- * (tệp quá 1 giờ đã bị TransferHost xoá). ▲▼ chọn, OK mở tệp; tệp .apk thì mở trình cài đặt.
+ * Màn hình "Tệp": liệt kê mọi tệp nhận về (và ghi hình) còn trên máy. Mặc định tệp giữ 1 giờ rồi bị
+ * TransferHost xoá; mỗi tệp có thể đổi sang 1 ngày / 3 ngày / 7 ngày / 1 tháng / vĩnh viễn (FileKeep):
+ * ◀ ▶ đổi thời gian giữ của tệp đang chọn, hoặc chạm dòng tiêu đề để chọn trong hộp thoại.
+ * ▲▼ chọn, OK mở tệp; tệp .apk thì mở trình cài đặt.
  * Nhận tệp .apk mới thì RemoteHub đưa app lên trước, mở màn này và chọn sẵn tệp đó.
  */
 class FilesPane(private val act: Activity, private val source: () -> List<File>) {
@@ -95,6 +97,7 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
             setTextColor(0xFF00E5FF.toInt()); textSize = 15f; setPadding(dp(18), dp(10), dp(18), dp(8))
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setBackgroundColor(0xFF0A0D16.toInt())
+            setOnClickListener { chooseKeep() }
         }
         col.addView(header, LinearLayout.LayoutParams(-1, -2))
         list.apply {
@@ -105,12 +108,12 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
             isFocusable = false; isFocusableInTouchMode = false
             setOnItemClickListener { _, _, pos, _ ->
                 if (longFired) { longFired = false; return@setOnItemClickListener }
-                sel = pos; this@FilesPane.adapter.notifyDataSetChanged(); open(pos) }
+                sel = pos; this@FilesPane.adapter.notifyDataSetChanged(); updateHeader(); open(pos) }
         }
         col.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
         view.addView(col, FrameLayout.LayoutParams(-1, -1))
         empty.apply {
-            text = "Chưa có tệp nào trong 1 giờ qua.\nTệp nhận từ điện thoại sẽ hiện ở đây."
+            text = "Chưa có tệp nào.\nTệp nhận từ điện thoại sẽ hiện ở đây."
             setTextColor(0xFF90A4AE.toInt()); textSize = 18f; gravity = Gravity.CENTER
         }
         view.addView(empty, FrameLayout.LayoutParams(-1, -1))
@@ -194,12 +197,52 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
         else -> "$b B"
     }
 
+    private fun leftText(ms: Long): String {
+        val min = ms / 60000
+        return when {
+            min >= 2 * 24 * 60 -> (min / (24 * 60)).toString() + " ngày"
+            min >= 120 -> (min / 60).toString() + " giờ"
+            else -> "$min phút"
+        }
+    }
+
+    /** Đổi thời gian giữ của tệp đang chọn: [step] = +1 / -1 (xoay vòng), rồi nạp lại danh sách. */
+    private fun cycleKeep(step: Int) {
+        val f = items.getOrNull(sel) ?: return
+        val n = FileKeep.OPTIONS.size
+        val i = (FileKeep.indexOf(FileKeep.get(act, f)) + step + n) % n
+        FileKeep.set(act, f, FileKeep.OPTIONS[i].second)
+        Toast.makeText(act, "Giữ tệp: " + FileKeep.OPTIONS[i].first, Toast.LENGTH_SHORT).show()
+        refresh(f.name)
+    }
+
+    /** Hộp thoại chọn thời gian giữ cho tệp đang chọn (chạm tiêu đề). */
+    private fun chooseKeep() {
+        val f = items.getOrNull(sel) ?: return
+        val labels = FileKeep.OPTIONS.map { it.first }.toTypedArray()
+        android.app.AlertDialog.Builder(act)
+            .setTitle("Giữ tệp này trong bao lâu?")
+            .setSingleChoiceItems(labels, FileKeep.indexOf(FileKeep.get(act, f))) { d, which ->
+                FileKeep.set(act, f, FileKeep.OPTIONS[which].second)
+                d.dismiss()
+                refresh(f.name)
+            }
+            .setNegativeButton("Đóng", null)
+            .show()
+    }
+
     private fun describe(f: File, apk: Boolean): CharSequence {
-        val left = MAX_FILE_AGE_MS - (System.currentTimeMillis() - f.lastModified())
-        val t = if (left <= 60000) "sắp bị xoá" else "còn " + (left / 60000) + " phút trước khi bị xoá"
+        val rem = FileKeep.remaining(act, f)
+        val left = rem ?: Long.MAX_VALUE
+        val t = when {
+            rem == null -> "giữ vĩnh viễn"
+            left <= 60000 -> "sắp bị xoá"
+            else -> "còn " + leftText(left) + " trước khi bị xoá"
+        }
         val sb = SpannableStringBuilder(size(f.length()) + "  •  ")
         val a = sb.length
         sb.append(t)
+        if (rem == null) sb.setSpan(ForegroundColorSpan(0xFF00E676.toInt()), a, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         if (left < 10 * 60000) sb.setSpan(ForegroundColorSpan(0xFFFFC400.toInt()), a, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)   // sắp hết hạn: vàng
         if (apk) {
             sb.append("  •  ")
@@ -228,12 +271,18 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
         return sb
     }
 
+    private fun updateHeader() {
+        val cur = items.getOrNull(sel)
+        header.text = "TỆP: ${items.size}   •   MẶC ĐỊNH TỰ XOÁ SAU 1 GIỜ" +
+            (if (cur != null) "\nTệp chọn: giữ " + FileKeep.label(FileKeep.get(act, cur)).lowercase() + "   ◀ ▶ đổi (1 giờ / 1 ngày / 3 ngày / 7 ngày / 1 tháng / vĩnh viễn)" else "")
+    }
+
     /** Nạp lại danh sách (mới nhất ở trên); giữ chọn đúng tệp [keep] nếu còn. */
     fun refresh(keep: String? = null) {
         items = try { source() } catch (e: Exception) { emptyList() }
         val at = if (keep != null) items.indexOfFirst { it.name == keep } else -1
         sel = if (at >= 0) at else sel.coerceIn(0, (items.size - 1).coerceAtLeast(0))
-        header.text = "TỆP NHẬN 1 GIỜ QUA: ${items.size}   •   QUÁ 1 GIỜ TỰ XOÁ"
+        updateHeader()
         empty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
         adapter.notifyDataSetChanged()
         if (items.isNotEmpty()) list.setSelection(sel)
@@ -251,11 +300,13 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
     /** Phím điều khiển (remote điện thoại / bàn phím). true = đã xử lý. */
     fun onKey(k: String): Boolean {
         when (k) {
-            "up" -> { if (sel > 0) { sel--; adapter.notifyDataSetChanged(); list.setSelection(sel) } }
+            "up" -> { if (sel > 0) { sel--; adapter.notifyDataSetChanged(); list.setSelection(sel); updateHeader() } }
             "down" -> {
-                if (items.isNotEmpty() && sel < items.size - 1) { sel++; adapter.notifyDataSetChanged(); list.setSelection(sel) }
+                if (items.isNotEmpty() && sel < items.size - 1) { sel++; adapter.notifyDataSetChanged(); list.setSelection(sel); updateHeader() }
                 else onExitDown()
             }
+            "left" -> { if (items.isEmpty()) return false; cycleKeep(-1) }
+            "right" -> { if (items.isEmpty()) return false; cycleKeep(+1) }
             "ok" -> open(sel)
             else -> return false
         }
