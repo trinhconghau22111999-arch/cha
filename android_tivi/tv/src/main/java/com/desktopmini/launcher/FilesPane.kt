@@ -28,10 +28,9 @@ import java.io.FileOutputStream
 import java.util.zip.ZipInputStream
 
 /**
- * Màn hình "Tệp": liệt kê mọi tệp nhận về (và ghi hình) còn trên máy. Mặc định tệp giữ 1 giờ rồi bị
- * TransferHost xoá; mỗi tệp có thể đổi sang 1 ngày / 3 ngày / 7 ngày / 1 tháng / vĩnh viễn (FileKeep):
- * ◀ ▶ đổi thời gian giữ của tệp đang chọn, hoặc chạm dòng tiêu đề để chọn trong hộp thoại.
- * ▲▼ chọn, OK mở tệp; tệp .apk thì mở trình cài đặt.
+ * Màn hình "Tệp": liệt kê mọi tệp nhận về (và ghi hình) còn trên máy. Dòng đầu là TỔNG TỆP, kèm nút
+ * "Cài đặt thời gian xoá" (mặc định 1 giờ; đổi 1 ngày / 3 ngày / 7 ngày / 1 tháng / vĩnh viễn) - một cài đặt
+ * CHUNG cho tất cả tệp (FileKeep). Chạm nút để chọn, hoặc ◀ ▶ trên remote để đổi. ▲▼ chọn tệp, OK mở tệp; tệp .apk thì mở trình cài đặt.
  * Nhận tệp .apk mới thì RemoteHub đưa app lên trước, mở màn này và chọn sẵn tệp đó.
  */
 class FilesPane(private val act: Activity, private val source: () -> List<File>) {
@@ -48,6 +47,7 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
 
     private val ui = Handler(Looper.getMainLooper())
     private val header = TextView(act)
+    private val settingBtn = TextView(act)
     private val empty = TextView(act)
     private val list = ListView(act)
     private var items: List<File> = emptyList()
@@ -97,9 +97,15 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
             setTextColor(0xFF00E5FF.toInt()); textSize = 15f; setPadding(dp(18), dp(10), dp(18), dp(8))
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setBackgroundColor(0xFF0A0D16.toInt())
-            setOnClickListener { chooseKeep() }
         }
         col.addView(header, LinearLayout.LayoutParams(-1, -2))
+        settingBtn.apply {
+            setTextColor(0xFFFFC400.toInt()); textSize = 14f; setPadding(dp(18), dp(8), dp(18), dp(10))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setBackgroundColor(0xFF0A0D16.toInt())
+            setOnClickListener { chooseKeep() }
+        }
+        col.addView(settingBtn, LinearLayout.LayoutParams(-1, -2))
         list.apply {
             adapter = this@FilesPane.adapter
             divider = android.graphics.drawable.ColorDrawable(0x00000000)
@@ -206,26 +212,24 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
         }
     }
 
-    /** Đổi thời gian giữ của tệp đang chọn: [step] = +1 / -1 (xoay vòng), rồi nạp lại danh sách. */
+    /** Đổi cài đặt thời gian xoá chung: [step] = +1 / -1 (xoay vòng). */
     private fun cycleKeep(step: Int) {
-        val f = items.getOrNull(sel) ?: return
         val n = FileKeep.OPTIONS.size
-        val i = (FileKeep.indexOf(FileKeep.get(act, f)) + step + n) % n
-        FileKeep.set(act, f, FileKeep.OPTIONS[i].second)
-        Toast.makeText(act, "Giữ tệp: " + FileKeep.OPTIONS[i].first, Toast.LENGTH_SHORT).show()
-        refresh(f.name)
+        val i = (FileKeep.indexOf(FileKeep.current(act)) + step + n) % n
+        FileKeep.set(act, FileKeep.OPTIONS[i].second)
+        Toast.makeText(act, "Xoá tệp sau: " + FileKeep.OPTIONS[i].first, Toast.LENGTH_SHORT).show()
+        refresh(items.getOrNull(sel)?.name)
     }
 
-    /** Hộp thoại chọn thời gian giữ cho tệp đang chọn (chạm tiêu đề). */
+    /** Hộp thoại chọn thời gian xoá chung cho tất cả tệp. */
     private fun chooseKeep() {
-        val f = items.getOrNull(sel) ?: return
         val labels = FileKeep.OPTIONS.map { it.first }.toTypedArray()
         android.app.AlertDialog.Builder(act)
-            .setTitle("Giữ tệp này trong bao lâu?")
-            .setSingleChoiceItems(labels, FileKeep.indexOf(FileKeep.get(act, f))) { d, which ->
-                FileKeep.set(act, f, FileKeep.OPTIONS[which].second)
+            .setTitle("Xoá tất cả tệp sau bao lâu?")
+            .setSingleChoiceItems(labels, FileKeep.indexOf(FileKeep.current(act))) { d, which ->
+                FileKeep.set(act, FileKeep.OPTIONS[which].second)
                 d.dismiss()
-                refresh(f.name)
+                refresh(items.getOrNull(sel)?.name)
             }
             .setNegativeButton("Đóng", null)
             .show()
@@ -272,9 +276,8 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
     }
 
     private fun updateHeader() {
-        val cur = items.getOrNull(sel)
-        header.text = "TỆP: ${items.size}   •   MẶC ĐỊNH TỰ XOÁ SAU 1 GIỜ" +
-            (if (cur != null) "\nTệp chọn: giữ " + FileKeep.label(FileKeep.get(act, cur)).lowercase() + "   ◀ ▶ đổi (1 giờ / 1 ngày / 3 ngày / 7 ngày / 1 tháng / vĩnh viễn)" else "")
+        header.text = "TỔNG TỆP: ${items.size}"
+        settingBtn.text = "⚙  Cài đặt thời gian xoá: " + FileKeep.label(FileKeep.current(act)) + "   ▾   (◀ ▶ để đổi)"
     }
 
     /** Nạp lại danh sách (mới nhất ở trên); giữ chọn đúng tệp [keep] nếu còn. */
@@ -305,8 +308,8 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
                 if (items.isNotEmpty() && sel < items.size - 1) { sel++; adapter.notifyDataSetChanged(); list.setSelection(sel); updateHeader() }
                 else onExitDown()
             }
-            "left" -> { if (items.isEmpty()) return false; cycleKeep(-1) }
-            "right" -> { if (items.isEmpty()) return false; cycleKeep(+1) }
+            "left" -> cycleKeep(-1)
+            "right" -> cycleKeep(+1)
             "ok" -> open(sel)
             else -> return false
         }

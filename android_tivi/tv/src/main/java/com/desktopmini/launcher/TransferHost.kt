@@ -24,7 +24,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 
-// Tệp nhận và tệp ghi hình mặc định bị xoá sau 1 giờ (người dùng đổi riêng từng tệp trong trang Tệp, xem FileKeep); kiểm tra mỗi 10 phút
+// Tệp nhận và tệp ghi hình mặc định bị xoá sau 1 giờ (người dùng đổi cài đặt chung trong trang Tệp, xem FileKeep); kiểm tra mỗi 10 phút
 const val MAX_FILE_AGE_MS = 60L * 60 * 1000
 private const val PURGE_EVERY_MS = 10L * 60 * 1000
 
@@ -76,9 +76,9 @@ class TransferHost(context: Context) {
     private fun purgeOldFiles() {
         val now = System.currentTimeMillis()
         for (dir in listOf(receivedDir(), camDir())) {
-            // Tệp đang ghi có thời gian sửa đổi mới nên không bị xoá giữa chừng; tệp "Vĩnh viễn" không bao giờ bị xoá
+            // Tệp đang ghi có thời gian sửa đổi mới nên không bị xoá giữa chừng; chọn "Vĩnh viễn" thì không bao giờ xoá
             dir.listFiles()?.forEach { f ->
-                try { if (f.isFile && FileKeep.expired(act, f, now) && f.delete()) FileKeep.clear(act, f) } catch (e: Exception) { }
+                try { if (f.isFile && FileKeep.expired(act, f, now)) f.delete() } catch (e: Exception) { }
             }
         }
     }
@@ -266,7 +266,7 @@ class TransferHost(context: Context) {
                 val target = if (ext == "jpg" || ext == "png" || ext == "webp")
                     File(f.parentFile, f.nameWithoutExtension + "." + ext) else f
                 target.writeBytes(Base64.decode(b64, Base64.DEFAULT))
-                if (target.absolutePath != f.absolutePath) { FileKeep.move(act, f, target); f.delete() }
+                if (target.absolutePath != f.absolutePath) f.delete()
                 target.absolutePath
             } catch (e: Exception) {
                 ""
