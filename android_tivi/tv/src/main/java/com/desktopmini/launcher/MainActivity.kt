@@ -974,7 +974,7 @@ class MainActivity : Activity(), FullscreenHost {
         when (mode) {
             1 -> { if (fullView != null) hideFull(); tv?.home() }
             2 -> { if (fullView != null) { hideFull(); return }; yt?.back() }
-            3 -> setMode(2)                        // Tệp -> quay lại YouTube
+            3 -> if (files?.onBack() != true) setMode(2)      // Tệp: đang mở thùng rác -> đóng thùng rác; không thì quay lại YouTube
             4 -> aikara?.home()
             6 -> { if (notes?.onBack() != true) setMode(2) }   // Ghi chú: đang soạn -> về danh sách; đang ở danh sách -> quay lại YouTube
             5 -> if (browser?.back() != true) setMode(0)     // trình duyệt: lùi trang/đóng thẻ trước, hết thì về trang chủ

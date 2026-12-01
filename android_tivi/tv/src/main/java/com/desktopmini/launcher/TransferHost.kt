@@ -64,7 +64,7 @@ class TransferHost(context: Context) {
     private val recPaths = HashMap<String, File>()      // tệp đang ghi dở: không đưa vào danh sách Tệp
     private var recSeq = 0
 
-    // ---- Dọn tệp cũ: xoá tệp nhận và ghi hình cũ hơn MAX_FILE_AGE_MS ----
+    // ---- Dọn tệp cũ: chuyển tệp nhận và ghi hình hết hạn giữ vào thùng rác (FileTrash) ----
     private val purgeHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val purgeTask = object : Runnable {
         override fun run() {
@@ -78,7 +78,7 @@ class TransferHost(context: Context) {
         for (dir in listOf(receivedDir(), camDir())) {
             // Tệp đang ghi có thời gian sửa đổi mới nên không bị xoá giữa chừng; chọn "Vĩnh viễn" thì không bao giờ xoá
             dir.listFiles()?.forEach { f ->
-                try { if (f.isFile && FileKeep.expired(act, f, now)) f.delete() } catch (e: Exception) { }
+                try { if (f.isFile && FileKeep.expired(act, f, now)) FileTrash.trash(act, f) } catch (e: Exception) { }
             }
         }
     }

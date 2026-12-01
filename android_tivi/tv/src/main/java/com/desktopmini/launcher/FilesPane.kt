@@ -50,6 +50,15 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
     private val settingBtn = TextView(act)
     private val empty = TextView(act)
     private val list = ListView(act)
+    private val trashBtn = TextView(act)
+    private val trashRoot = FrameLayout(act)
+    private val trashTitle = TextView(act)
+    private val trashEmpty = TextView(act)
+    private val trashList = ListView(act)
+    private var emptyAllBtn: TextView? = null
+    private var trashItems: List<FileTrash.Item> = emptyList()
+    private var trashSel = 0
+    private var inTrash = false
     private var items: List<File> = emptyList()
     private var sel = 0
     private var longFired = false          // vừa nhấn giữ xong: bỏ qua cú nhả tay (không mở tệp)
@@ -67,19 +76,26 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
         override fun getItemId(i: Int) = i.toLong()
         override fun getView(i: Int, cv: View?, parent: ViewGroup?): View {
             val row = (cv as? LinearLayout) ?: LinearLayout(act).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(18), dp(10), dp(18), dp(10))
-                addView(TextView(act).apply {
-                    setTextColor(0xFF212121.toInt()); textSize = 17f
-                    typeface = android.graphics.Typeface.DEFAULT_BOLD
-                    maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
-                })
-                addView(TextView(act).apply { setTextColor(0xFF546E7A.toInt()); textSize = 13f })
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(18), dp(10), dp(6), dp(10))             // lề phải nhỏ: nút Xoá sát cạnh phải màn hình
+                val txt = LinearLayout(act).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(TextView(act).apply {
+                        setTextColor(0xFF212121.toInt()); textSize = 17f
+                        typeface = android.graphics.Typeface.DEFAULT_BOLD
+                        maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
+                    })
+                    addView(TextView(act).apply { setTextColor(0xFF546E7A.toInt()); textSize = 13f })
+                }
+                addView(txt, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(pill("Xoá", 0xFFD32F2F.toInt()), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(10) })
             }
             val f = items[i]
             val apk = isApk(f)
-            (row.getChildAt(0) as TextView).text = if (isNote(f)) "📝 " + f.name.removeSuffix(".ghichu.html") else (if (apk) "📦 " else "") + f.name
-            (row.getChildAt(1) as TextView).text = describe(f, apk)
+            val txt = row.getChildAt(0) as LinearLayout
+            (txt.getChildAt(0) as TextView).text = if (isNote(f)) "📝 " + f.name.removeSuffix(".ghichu.html") else (if (apk) "📦 " else "") + f.name
+            (txt.getChildAt(1) as TextView).text = describe(f, apk)
+            (row.getChildAt(1) as TextView).setOnClickListener { deleteAt(i) }      // Xoá ngay tệp này (vào thùng rác)
             val frame = if (i == sel) GradientDrawable().apply {          // dòng đang chọn: nền xanh neon mờ + viền sáng
                 cornerRadius = dp(8).toFloat(); setColor(0x3300ACC1); setStroke(dp(2), 0xFF00ACC1.toInt())
             } else null
@@ -98,7 +114,16 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setBackgroundColor(0xFFFFFFFF.toInt())
         }
-        col.addView(header, LinearLayout.LayoutParams(-1, -2))
+        val bar = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(0xFFFFFFFF.toInt())
+        }
+        bar.addView(header, LinearLayout.LayoutParams(0, -2, 1f))
+        trashBtn.apply {                       // góc phải trên: mở thùng rác
+            setPill(this, 0xFF546E7A.toInt()); setOnClickListener { openTrash() }
+        }
+        bar.addView(trashBtn, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(6) })
+        col.addView(bar, LinearLayout.LayoutParams(-1, -2))
         settingBtn.apply {
             setTextColor(0xFFE65100.toInt()); textSize = 14f; setPadding(dp(18), dp(8), dp(18), dp(10))
             typeface = android.graphics.Typeface.DEFAULT_BOLD
@@ -124,6 +149,144 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
         }
         view.addView(empty, FrameLayout.LayoutParams(-1, -1))
     }
+
+    /** Nút bo tròn (Xoá / Khôi phục / Thùng rác...). */
+    private fun setPill(t: TextView, color: Int) {
+        t.apply {
+            setTextColor(Color.WHITE); textSize = 14f; gravity = Gravity.CENTER
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setPadding(dp(14), dp(8), dp(14), dp(8)); minHeight = dp(40)
+            isClickable = true; isFocusable = false
+            background = GradientDrawable().apply { cornerRadius = dp(8).toFloat(); setColor(color) }
+        }
+    }
+
+    private fun pill(text: String, color: Int): TextView = TextView(act).also { it.text = text; setPill(it, color) }
+
+    /** Xoá ngay một tệp: chuyển vào thùng rác (còn khôi phục được). */
+    private fun deleteAt(i: Int) {
+        val f = items.getOrNull(i) ?: return
+        val keep = if (i == sel) (items.getOrNull(i + 1) ?: items.getOrNull(i - 1))?.name else items.getOrNull(sel)?.name
+        if (FileTrash.trash(act, f)) Toast.makeText(act, "Đã chuyển vào thùng rác: " + f.name, Toast.LENGTH_SHORT).show()
+        else Toast.makeText(act, "Không xoá được tệp này", Toast.LENGTH_SHORT).show()
+        refresh(keep)
+    }
+
+    // ---------------- Thùng rác ----------------
+    private fun buildTrash() {
+        trashRoot.setBackgroundColor(0xFFFFFFFF.toInt())
+        trashRoot.visibility = View.GONE
+        val col = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
+        val bar = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(8), dp(6), dp(8))
+        }
+        bar.addView(pill("◀ Tệp", 0xFF546E7A.toInt()).apply { setOnClickListener { closeTrash() } },
+            LinearLayout.LayoutParams(-2, -2))
+        trashTitle.apply {
+            setTextColor(0xFF00838F.toInt()); textSize = 15f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setPadding(dp(14), 0, dp(8), 0)
+        }
+        bar.addView(trashTitle, LinearLayout.LayoutParams(0, -2, 1f))
+        val all = pill("Xoá tất cả", 0xFFD32F2F.toInt()).apply { setOnClickListener { confirmEmptyAll() } }
+        emptyAllBtn = all
+        bar.addView(all, LinearLayout.LayoutParams(-2, -2))
+        col.addView(bar, LinearLayout.LayoutParams(-1, -2))
+        trashList.apply {
+            adapter = trashAdapter
+            divider = android.graphics.drawable.ColorDrawable(0x00000000)
+            dividerHeight = dp(4)
+            setPadding(dp(10), dp(6), dp(10), dp(6)); clipToPadding = false
+            isFocusable = false; isFocusableInTouchMode = false
+            setOnItemClickListener { _, _, pos, _ -> trashSel = pos; trashAdapter.notifyDataSetChanged() }
+        }
+        col.addView(trashList, LinearLayout.LayoutParams(-1, 0, 1f))
+        trashRoot.addView(col, FrameLayout.LayoutParams(-1, -1))
+        trashEmpty.apply {
+            text = "Thùng rác trống.\nTệp bị xoá sẽ nằm ở đây để khôi phục."
+            setTextColor(0xFF78909C.toInt()); textSize = 18f; gravity = Gravity.CENTER
+        }
+        trashRoot.addView(trashEmpty, FrameLayout.LayoutParams(-1, -1))
+        view.addView(trashRoot, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    private val trashAdapter = object : BaseAdapter() {
+        override fun getCount() = trashItems.size
+        override fun getItem(i: Int) = trashItems[i]
+        override fun getItemId(i: Int) = i.toLong()
+        override fun getView(i: Int, cv: View?, parent: ViewGroup?): View {
+            val row = (cv as? LinearLayout) ?: LinearLayout(act).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(18), dp(10), dp(6), dp(10))
+                val txt = LinearLayout(act).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(TextView(act).apply {
+                        setTextColor(0xFF212121.toInt()); textSize = 17f
+                        typeface = android.graphics.Typeface.DEFAULT_BOLD
+                        maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
+                    })
+                    addView(TextView(act).apply { setTextColor(0xFF546E7A.toInt()); textSize = 13f })
+                }
+                addView(txt, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(pill("Khôi phục", 0xFF00A152.toInt()), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(10) })
+            }
+            val it = trashItems[i]
+            val txt = row.getChildAt(0) as LinearLayout
+            val n = it.name
+            (txt.getChildAt(0) as TextView).text = if (n.endsWith(".ghichu.html", ignoreCase = true)) "📝 " + n.removeSuffix(".ghichu.html") else (if (n.endsWith(".apk", ignoreCase = true)) "📦 " else "") + n
+            val ago = System.currentTimeMillis() - it.file.lastModified()
+            (txt.getChildAt(1) as TextView).text = size(it.file.length()) + "  •  " + (if (ago < 60000) "vừa xoá" else "đã xoá " + leftText(ago) + " trước")
+            (row.getChildAt(1) as TextView).setOnClickListener { restoreAt(i) }     // Khôi phục: bên phải mỗi tệp
+            row.background = if (i == trashSel) GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat(); setColor(0x3300ACC1); setStroke(dp(2), 0xFF00ACC1.toInt())
+            } else null
+            return row
+        }
+    }
+
+    init { buildTrash() }          // sau khi trashAdapter đã khởi tạo
+
+    private fun openTrash() { inTrash = true; trashSel = 0; trashRoot.visibility = View.VISIBLE; refreshTrash() }
+
+    private fun closeTrash() {
+        inTrash = false; trashRoot.visibility = View.GONE
+        refresh(items.getOrNull(sel)?.name)                // tệp vừa khôi phục hiện lại ở danh sách
+    }
+
+    private fun refreshTrash() {
+        trashItems = try { FileTrash.list(act) } catch (e: Exception) { emptyList() }
+        trashSel = trashSel.coerceIn(0, (trashItems.size - 1).coerceAtLeast(0))
+        trashTitle.text = "THÙNG RÁC: ${trashItems.size}"
+        trashEmpty.visibility = if (trashItems.isEmpty()) View.VISIBLE else View.GONE
+        emptyAllBtn?.alpha = if (trashItems.isEmpty()) 0.4f else 1f
+        trashAdapter.notifyDataSetChanged()
+        if (trashItems.isNotEmpty()) trashList.setSelection(trashSel)
+    }
+
+    private fun restoreAt(i: Int) {
+        val it = trashItems.getOrNull(i) ?: return
+        val back = FileTrash.restore(act, it)
+        if (back != null) Toast.makeText(act, "Đã khôi phục: " + back.name, Toast.LENGTH_SHORT).show()
+        else Toast.makeText(act, "Không khôi phục được tệp này", Toast.LENGTH_SHORT).show()
+        refreshTrash()
+    }
+
+    private fun confirmEmptyAll() {
+        if (trashItems.isEmpty()) { Toast.makeText(act, "Thùng rác đang trống", Toast.LENGTH_SHORT).show(); return }
+        android.app.AlertDialog.Builder(act)
+            .setTitle("Xoá tất cả?")
+            .setMessage("Xoá hẳn ${trashItems.size} tệp trong thùng rác khỏi máy. Không thể khôi phục lại.")
+            .setPositiveButton("Xoá tất cả") { _, _ ->
+                val n = FileTrash.emptyAll(act)
+                Toast.makeText(act, "Đã xoá hẳn $n tệp", Toast.LENGTH_SHORT).show()
+                refreshTrash()
+            }
+            .setNegativeButton("Huỷ", null)
+            .create().also { showImmersiveDialog(it) }
+    }
+
+    /** Nút Thoát/Back: đang ở thùng rác thì đóng thùng rác trước. true = đã xử lý. */
+    fun onBack(): Boolean { if (!inTrash) return false; closeTrash(); return true }
 
     private fun isNote(f: File) = f.name.endsWith(".ghichu.html", ignoreCase = true)
 
@@ -225,7 +388,7 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
     private fun chooseKeep() {
         val labels = FileKeep.OPTIONS.map { it.first }.toTypedArray()
         android.app.AlertDialog.Builder(act)
-            .setTitle("Xoá tất cả tệp sau bao lâu?")
+            .setTitle("Chuyển tất cả tệp vào thùng rác sau bao lâu?")
             .setSingleChoiceItems(labels, FileKeep.indexOf(FileKeep.current(act))) { d, which ->
                 FileKeep.set(act, FileKeep.OPTIONS[which].second)
                 d.dismiss()
@@ -240,8 +403,8 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
         val left = rem ?: Long.MAX_VALUE
         val t = when {
             rem == null -> "giữ vĩnh viễn"
-            left <= 60000 -> "sắp bị xoá"
-            else -> "còn " + leftText(left) + " trước khi bị xoá"
+            left <= 60000 -> "sắp vào thùng rác"
+            else -> "còn " + leftText(left) + " trước khi vào thùng rác"
         }
         val sb = SpannableStringBuilder(size(f.length()) + "  •  ")
         val a = sb.length
@@ -277,6 +440,8 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
 
     private fun updateHeader() {
         header.text = "TỔNG TỆP: ${items.size}"
+        val tc = try { FileTrash.count(act) } catch (e: Exception) { 0 }
+        trashBtn.text = "🗑 Thùng rác" + (if (tc > 0) " ($tc)" else "")
         settingBtn.text = "⚙  Cài đặt thời gian xoá: " + FileKeep.label(FileKeep.current(act)) + "   (◀ ▶ để đổi)"
     }
 
@@ -289,12 +454,13 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
         empty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
         adapter.notifyDataSetChanged()
         if (items.isNotEmpty()) list.setSelection(sel)
+        if (inTrash) refreshTrash()
     }
 
     /** Mở màn hình và chọn sẵn tệp [name] (tệp .apk vừa nhận). */
-    fun highlight(name: String) { refresh(name) }
+    fun highlight(name: String) { if (inTrash) { inTrash = false; trashRoot.visibility = View.GONE }; refresh(name) }
 
-    fun home() { sel = 0; refresh(); }
+    fun home() { if (inTrash) { inTrash = false; trashRoot.visibility = View.GONE }; sel = 0; refresh(); }
 
     fun onResume() { refresh(items.getOrNull(sel)?.name); ui.removeCallbacks(tick); ui.postDelayed(tick, 30000) }
     fun onPause() { ui.removeCallbacks(tick) }
@@ -302,6 +468,16 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
 
     /** Phím điều khiển (remote điện thoại / bàn phím). true = đã xử lý. */
     fun onKey(k: String): Boolean {
+        if (inTrash) {                        // thùng rác: ▲▼ chọn tệp, OK khôi phục tệp đang chọn
+            when (k) {
+                "up" -> if (trashSel > 0) { trashSel--; trashAdapter.notifyDataSetChanged(); trashList.setSelection(trashSel) }
+                "down" -> if (trashSel < trashItems.size - 1) { trashSel++; trashAdapter.notifyDataSetChanged(); trashList.setSelection(trashSel) }
+                "ok" -> restoreAt(trashSel)
+                "left", "right" -> { }
+                else -> return false
+            }
+            return true
+        }
         when (k) {
             "up" -> { if (sel > 0) { sel--; adapter.notifyDataSetChanged(); list.setSelection(sel); updateHeader() } }
             "down" -> {
