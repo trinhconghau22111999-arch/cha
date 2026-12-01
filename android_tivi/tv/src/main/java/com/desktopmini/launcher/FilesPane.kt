@@ -246,7 +246,7 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
 
     init { buildTrash() }          // sau khi trashAdapter đã khởi tạo
 
-    private fun openTrash() { inTrash = true; trashSel = 0; trashRoot.visibility = View.VISIBLE; refreshTrash() }
+    private fun openTrash() { purgeTrash(); inTrash = true; trashSel = 0; trashRoot.visibility = View.VISIBLE; refreshTrash() }
 
     private fun closeTrash() {
         inTrash = false; trashRoot.visibility = View.GONE
@@ -254,7 +254,7 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
     }
 
     private fun refreshTrash() {
-        trashItems = try { FileTrash.purgeOld(act); FileTrash.list(act) } catch (e: Exception) { emptyList() }
+        trashItems = try { FileTrash.list(act) } catch (e: Exception) { emptyList() }
         trashSel = trashSel.coerceIn(0, (trashItems.size - 1).coerceAtLeast(0))
         trashTitle.text = "THÙNG RÁC: ${trashItems.size}  (tự xoá hẳn sau 30 ngày)"
         trashEmpty.visibility = if (trashItems.isEmpty()) View.VISIBLE else View.GONE
@@ -462,7 +462,10 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
 
     fun home() { if (inTrash) { inTrash = false; trashRoot.visibility = View.GONE }; sel = 0; refresh(); }
 
-    fun onResume() { refresh(items.getOrNull(sel)?.name); ui.removeCallbacks(tick); ui.postDelayed(tick, 30000) }
+    /** Dọn thùng rác (tệp quá 30 ngày): chỉ chạy khi mở trang Tệp hoặc bấm vào thùng rác, KHÔNG chạy nền. */
+    private fun purgeTrash() { try { FileTrash.purgeOld(act) } catch (e: Exception) { } }
+
+    fun onResume() { purgeTrash(); refresh(items.getOrNull(sel)?.name); ui.removeCallbacks(tick); ui.postDelayed(tick, 30000) }
     fun onPause() { ui.removeCallbacks(tick) }
     fun destroy() { ui.removeCallbacks(tick) }
 
