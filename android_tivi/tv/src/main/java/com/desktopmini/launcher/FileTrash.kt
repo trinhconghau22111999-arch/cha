@@ -11,6 +11,9 @@ import java.io.File
  * (để khôi phục về đúng chỗ cũ).
  */
 object FileTrash {
+    /** Tệp nằm trong thùng rác quá 30 ngày (tính từ lúc bị xoá) thì tự xoá hẳn. */
+    const val KEEP_MS = 30L * 24 * 60 * 60 * 1000
+
     class Item(val file: File, val kind: String) {
         val name: String get() = file.name
     }
@@ -84,6 +87,17 @@ object FileTrash {
         dest.setLastModified(System.currentTimeMillis())
         return dest
     }
+
+    /** Xoá hẳn tệp trong thùng rác đã quá [KEEP_MS]. Trả về số tệp đã xoá. */
+    @Synchronized
+    fun purgeOld(ctx: Context, now: Long = System.currentTimeMillis()): Int {
+        var n = 0
+        for (it in list(ctx)) { try { if (it.file.lastModified() < now - KEEP_MS && it.file.delete()) n++ } catch (e: Exception) { } }
+        return n
+    }
+
+    /** Còn bao nhiêu mili-giây trước khi tệp trong thùng rác bị xoá hẳn. */
+    fun remaining(item: Item, now: Long = System.currentTimeMillis()): Long = KEEP_MS - (now - item.file.lastModified())
 
     /** Xoá hẳn mọi tệp trong thùng rác khỏi máy. Trả về số tệp đã xoá. */
     @Synchronized

@@ -75,6 +75,7 @@ class TransferHost(context: Context) {
 
     private fun purgeOldFiles() {
         val now = System.currentTimeMillis()
+        try { FileTrash.purgeOld(act, now) } catch (e: Exception) { }      // thùng rác tự dọn sau 30 ngày
         for (dir in listOf(receivedDir(), camDir())) {
             // Tệp đang ghi có thời gian sửa đổi mới nên không bị xoá giữa chừng; chọn "Vĩnh viễn" thì không bao giờ xoá
             dir.listFiles()?.forEach { f ->

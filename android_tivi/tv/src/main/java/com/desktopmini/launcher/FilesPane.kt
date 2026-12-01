@@ -235,7 +235,7 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
             val n = it.name
             (txt.getChildAt(0) as TextView).text = if (n.endsWith(".ghichu.html", ignoreCase = true)) "📝 " + n.removeSuffix(".ghichu.html") else (if (n.endsWith(".apk", ignoreCase = true)) "📦 " else "") + n
             val ago = System.currentTimeMillis() - it.file.lastModified()
-            (txt.getChildAt(1) as TextView).text = size(it.file.length()) + "  •  " + (if (ago < 60000) "vừa xoá" else "đã xoá " + leftText(ago) + " trước")
+            (txt.getChildAt(1) as TextView).text = size(it.file.length()) + "  •  " + (if (ago < 60000) "vừa xoá" else "đã xoá " + leftText(ago) + " trước") + "  •  còn " + leftText(FileTrash.remaining(it).coerceAtLeast(0)) + " thì xoá hẳn"
             (row.getChildAt(1) as TextView).setOnClickListener { restoreAt(i) }     // Khôi phục: bên phải mỗi tệp
             row.background = if (i == trashSel) GradientDrawable().apply {
                 cornerRadius = dp(8).toFloat(); setColor(0x3300ACC1); setStroke(dp(2), 0xFF00ACC1.toInt())
@@ -254,9 +254,9 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
     }
 
     private fun refreshTrash() {
-        trashItems = try { FileTrash.list(act) } catch (e: Exception) { emptyList() }
+        trashItems = try { FileTrash.purgeOld(act); FileTrash.list(act) } catch (e: Exception) { emptyList() }
         trashSel = trashSel.coerceIn(0, (trashItems.size - 1).coerceAtLeast(0))
-        trashTitle.text = "THÙNG RÁC: ${trashItems.size}"
+        trashTitle.text = "THÙNG RÁC: ${trashItems.size}  (tự xoá hẳn sau 30 ngày)"
         trashEmpty.visibility = if (trashItems.isEmpty()) View.VISIBLE else View.GONE
         emptyAllBtn?.alpha = if (trashItems.isEmpty()) 0.4f else 1f
         trashAdapter.notifyDataSetChanged()
