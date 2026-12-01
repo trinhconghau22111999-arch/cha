@@ -232,7 +232,7 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
                 refresh(items.getOrNull(sel)?.name)
             }
             .setNegativeButton("Đóng", null)
-            .show()
+            .create().also { showImmersiveDialog(it) }      // không làm hiện thanh trạng thái / đa nhiệm
     }
 
     private fun describe(f: File, apk: Boolean): CharSequence {
