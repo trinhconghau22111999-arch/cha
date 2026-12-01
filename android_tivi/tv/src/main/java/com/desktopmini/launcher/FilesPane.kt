@@ -70,18 +70,18 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(18), dp(10), dp(18), dp(10))
                 addView(TextView(act).apply {
-                    setTextColor(Color.WHITE); textSize = 17f
+                    setTextColor(0xFF212121.toInt()); textSize = 17f
                     typeface = android.graphics.Typeface.DEFAULT_BOLD
                     maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
                 })
-                addView(TextView(act).apply { setTextColor(0xFF90A4AE.toInt()); textSize = 13f })
+                addView(TextView(act).apply { setTextColor(0xFF546E7A.toInt()); textSize = 13f })
             }
             val f = items[i]
             val apk = isApk(f)
             (row.getChildAt(0) as TextView).text = if (isNote(f)) "📝 " + f.name.removeSuffix(".ghichu.html") else (if (apk) "📦 " else "") + f.name
             (row.getChildAt(1) as TextView).text = describe(f, apk)
             val frame = if (i == sel) GradientDrawable().apply {          // dòng đang chọn: nền xanh neon mờ + viền sáng
-                cornerRadius = dp(8).toFloat(); setColor(0x4400E5FF); setStroke(dp(2), 0xFF00E5FF.toInt())
+                cornerRadius = dp(8).toFloat(); setColor(0x3300ACC1); setStroke(dp(2), 0xFF00ACC1.toInt())
             } else null
             row.background = frame
             if (isZip(f)) attachLongPress(row, i)
@@ -91,18 +91,18 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
     }
 
     init {
-        view.setBackgroundColor(0xF005070D.toInt())
+        view.setBackgroundColor(0xFFFFFFFF.toInt())
         val col = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
         header.apply {
-            setTextColor(0xFF00E5FF.toInt()); textSize = 15f; setPadding(dp(18), dp(10), dp(18), dp(8))
+            setTextColor(0xFF00838F.toInt()); textSize = 15f; setPadding(dp(18), dp(10), dp(18), dp(8))
             typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setBackgroundColor(0xFF0A0D16.toInt())
+            setBackgroundColor(0xFFFFFFFF.toInt())
         }
         col.addView(header, LinearLayout.LayoutParams(-1, -2))
         settingBtn.apply {
-            setTextColor(0xFFFFC400.toInt()); textSize = 14f; setPadding(dp(18), dp(8), dp(18), dp(10))
+            setTextColor(0xFFE65100.toInt()); textSize = 14f; setPadding(dp(18), dp(8), dp(18), dp(10))
             typeface = android.graphics.Typeface.DEFAULT_BOLD
-            setBackgroundColor(0xFF0A0D16.toInt())
+            setBackgroundColor(0xFFFFFFFF.toInt())
             setOnClickListener { chooseKeep() }
         }
         col.addView(settingBtn, LinearLayout.LayoutParams(-1, -2))
@@ -120,7 +120,7 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
         view.addView(col, FrameLayout.LayoutParams(-1, -1))
         empty.apply {
             text = "Chưa có tệp nào.\nTệp nhận từ điện thoại sẽ hiện ở đây."
-            setTextColor(0xFF90A4AE.toInt()); textSize = 18f; gravity = Gravity.CENTER
+            setTextColor(0xFF78909C.toInt()); textSize = 18f; gravity = Gravity.CENTER
         }
         view.addView(empty, FrameLayout.LayoutParams(-1, -1))
     }
@@ -246,38 +246,38 @@ class FilesPane(private val act: Activity, private val source: () -> List<File>)
         val sb = SpannableStringBuilder(size(f.length()) + "  •  ")
         val a = sb.length
         sb.append(t)
-        if (rem == null) sb.setSpan(ForegroundColorSpan(0xFF00E676.toInt()), a, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        if (left < 10 * 60000) sb.setSpan(ForegroundColorSpan(0xFFFFC400.toInt()), a, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)   // sắp hết hạn: vàng
+        if (rem == null) sb.setSpan(ForegroundColorSpan(0xFF00A152.toInt()), a, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        if (left < 10 * 60000) sb.setSpan(ForegroundColorSpan(0xFFE65100.toInt()), a, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)   // sắp hết hạn: vàng
         if (apk) {
             sb.append("  •  ")
             val b = sb.length
             sb.append("OK để cài đặt")
-            sb.setSpan(ForegroundColorSpan(0xFF00E676.toInt()), b, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sb.setSpan(ForegroundColorSpan(0xFF00A152.toInt()), b, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         if (isNote(f)) {
             sb.append("  •  ")
             val b = sb.length
             sb.append("OK để mở ghi chú")
-            sb.setSpan(ForegroundColorSpan(0xFF00E676.toInt()), b, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sb.setSpan(ForegroundColorSpan(0xFF00A152.toInt()), b, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         if (f.name.endsWith(".ipynb", ignoreCase = true)) {
             sb.append("  •  ")
             val b = sb.length
             sb.append("OK để mở trong Colab")
-            sb.setSpan(ForegroundColorSpan(0xFF00E676.toInt()), b, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sb.setSpan(ForegroundColorSpan(0xFF00A152.toInt()), b, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         if (isZip(f)) {
             sb.append("  •  ")
             val b = sb.length
             sb.append("Nhấn giữ 1 giây để giải nén")
-            sb.setSpan(ForegroundColorSpan(0xFF00E676.toInt()), b, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            sb.setSpan(ForegroundColorSpan(0xFF00A152.toInt()), b, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         return sb
     }
 
     private fun updateHeader() {
         header.text = "TỔNG TỆP: ${items.size}"
-        settingBtn.text = "⚙  Cài đặt thời gian xoá: " + FileKeep.label(FileKeep.current(act)) + "   ▾   (◀ ▶ để đổi)"
+        settingBtn.text = "⚙  Cài đặt thời gian xoá: " + FileKeep.label(FileKeep.current(act)) + "   (◀ ▶ để đổi)"
     }
 
     /** Nạp lại danh sách (mới nhất ở trên); giữ chọn đúng tệp [keep] nếu còn. */
