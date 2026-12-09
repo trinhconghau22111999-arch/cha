@@ -49,3 +49,5 @@ input[type=text]{flex:1;min-width:0;height:44px;padding:0 14px;border-radius:12p
 .dlg{background:#fff;color:#111;border-radius:16px;padding:20px;min-width:300px;max-width:92vw}
 .dlg h3{margin:0 0 12px}.dlg .opt{display:block;width:100%;text-align:left;margin:6px 0;padding:12px 14px;border:1px solid #cfd6dd;border-radius:10px;background:#f4f6f8;font:15px "Segoe UI",Roboto,Arial,sans-serif;cursor:pointer}
 .dlg .opt.cur{background:var(--ac);border-color:var(--ac);font-weight:700}
+
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}

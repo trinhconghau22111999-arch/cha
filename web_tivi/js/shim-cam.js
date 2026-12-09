@@ -11,7 +11,9 @@
     return ({ jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', pdf: 'application/pdf', txt: 'text/plain', apk: 'application/vnd.android.package-archive' })[e] || 'application/octet-stream';
   }
   window.AndroidCam = {
-    keepAwake: function () {}, remote: function () {}, textEdit: function () {}, close: function () { try { parent.postMessage({ tv: 'goHome' }, '*'); } catch (e) {} },
+    keepAwake: function () {},
+    remote: function (json) { try { parent.postMessage({ tv: 'remote', json: json }, '*'); } catch (e) {} },
+    textEdit: function (del, ins) { try { parent.postMessage({ tv: 'remote', json: JSON.stringify({ action: 'text', del: del | 0, ins: ins || '' }) }, '*'); } catch (e) {} }, close: function () { try { parent.postMessage({ tv: 'goHome' }, '*'); } catch (e) {} },
     showOverlay: function () { try { parent.postMessage({ tv: 'showTransfer' }, '*'); } catch (e) {} },
     toastMsg: function (m) { try { parent.postMessage({ tv: 'toast', msg: String(m) }, '*'); } catch (e) {} },
     startReceived: function (name) {

@@ -19,6 +19,16 @@ Thanh dưới: Home | TV | YouTube | Trình duyệt | Ghi chú | Truyền tệp 
 - **Truyền tệp**: dùng nguyên `truyentep.html` của app TV, mã ghép nối cố định **221199** như app điều khiển trên điện thoại; luôn nạp sẵn nên nhận tệp ngay cả khi đang ở mục khác.
 - **Tệp**: tệp nhận về; nền trắng; cài đặt thời gian xoá chung (1 giờ mặc định / 1 ngày / 3 ngày / 7 ngày / 1 tháng / vĩnh viễn); nút Xoá bên phải mỗi tệp; thùng rác góc phải trên (khôi phục / xoá tất cả), tự dọn sau 30 ngày. Tệp `.apk` chỉ tải về được (Windows không cài APK).
 
+## Điều khiển từ điện thoại (app DKTV)
+
+Dùng đúng app điều khiển `android_dktv` như điều khiển TV, mã ghép nối **221199**. Ứng dụng web phải đang mở (mục Truyền tệp luôn nạp sẵn nên nhận lệnh từ bất kỳ mục nào).
+
+- Chuột: di chuyển (con trỏ xanh hiện trên màn hình), bấm, nhấn giữ (chuột phải), cuộn, kéo thả.
+- Phím ▲▼◀▶ + OK: chuột bật thì dịch con trỏ 60px; chuột tắt thì nhảy ô chọn theo hướng (viền vàng).
+- Gõ chữ từ bàn phím điện thoại vào ô đang chọn (kể cả trong Ghi chú), Enter, Lùi (về Home / đóng hộp thoại), Home.
+- Media: phát/dừng, tua ±10 giây, âm lượng cho video YouTube nhúng trong mục YouTube (và video/âm thanh trong Ghi chú/Truyền tệp).
+- Không làm được trên web: tắt/bật màn hình, chỉnh âm lượng hệ thống, điều khiển trang web bên ngoài được nhúng ở Trình duyệt/TV (trình duyệt cấm); lệnh chuột/phím chỉ tác động lên chính app này.
+
 ## Khác app Android (chưa có / không áp dụng trên Windows)
 
 - Chưa có: Ái Kara (đồng bộ YouTube với điện thoại), điều khiển TV từ app DKTV, bàn phím ảo, nút OFF/khởi động lại, chụp vùng màn hình, cắt ảnh trong Ghi chú (dùng Win+Shift+S rồi dán).

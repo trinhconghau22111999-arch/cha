@@ -110,7 +110,9 @@
       var id = ytId(v);
       if (id) {
         holder.innerHTML = '';
-        holder.appendChild(el('iframe', { src: 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0', allow: 'autoplay; fullscreen; encrypted-media; picture-in-picture', allowfullscreen: '', style: 'position:absolute;inset:0;width:100%;height:100%;border:0;background:#000' }));
+        var yf = el('iframe', { src: 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&enablejsapi=1', allow: 'autoplay; fullscreen; encrypted-media; picture-in-picture', allowfullscreen: '', style: 'position:absolute;inset:0;width:100%;height:100%;border:0;background:#000' });
+        yf.onload = function () { try { yf.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*'); } catch (e) {} };
+        holder.appendChild(yf);
       } else { window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(v), '_blank', 'noopener'); }
     }
     inp.onkeydown = function (e) { if (e.key === 'Enter') go(); };
@@ -209,12 +211,24 @@
   /* ---------- thư từ các khung con ---------- */
   window.addEventListener('message', function (e) {
     var m = e.data || {};
-    if (m.tv === 'file' && m.blob) {
+    if (m.tv === 'remote') { if (window.Remote) window.Remote.handle(m.json); }
+    else if (m.tv === 'file' && m.blob) {
       putFile({ id: m.id, name: m.name, mime: m.mime || 'application/octet-stream', blob: m.blob, time: Date.now(), trashedAt: 0 }).then(function () { toast('📥 Đã nhận: ' + m.name); if (cur === 'files') renderFiles(); });
     } else if (m.tv === 'toast') toast(m.msg);
     else if (m.tv === 'goHome') show('home');
     else if (m.tv === 'showTransfer') show('xfer');
   });
+
+  /* ---------- nút Lùi / Home từ điện thoại ---------- */
+  window.TvApp = {
+    back: function () {
+      if (!$('modal').hidden) { closeModal(); return; }
+      if (cur === 'files' && inTrash) { inTrash = false; renderFiles(); return; }
+      if (cur === 'note') { post('noteFrame', { tv: 'noteShowList' }); }
+      if (cur !== 'home') show('home');
+    },
+    home: function () { closeModal(); show('home'); }
+  };
 
   /* ---------- khởi động ---------- */
   buildBar(); buildTiles(); tickClock(); setInterval(tickClock, 15000);
