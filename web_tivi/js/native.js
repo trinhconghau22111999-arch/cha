@@ -97,8 +97,10 @@
   });
 
   var box = el('div', { id: 'sys' }, [volRow, briRow, btns, status]);
-  var home = document.querySelector('#p-home .home');
-  if (home) home.appendChild(box);
+  var settings = document.querySelector('#p-settings .home');
+  var hint = document.getElementById('setHint');
+  if (hint) hint.textContent = 'Điều khiển âm lượng, độ sáng và nguồn của máy này.';
+  if (settings) settings.appendChild(box);
 
   TiviNative.call('volume.get').then(function (r) { setVolUI(r.level, r.muted); }).catch(showErr);
   TiviNative.call('brightness.get').then(function (r) {

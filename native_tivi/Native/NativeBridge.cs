@@ -30,9 +30,23 @@ namespace NativeTivi.Native
                 case "power.cancel":
                     Power.CancelPending();
                     return new { };
+                case "screen.off":
+                    Power.MonitorOff();
+                    return new { };
+                case "update.open":
+                    // Mở trang tải bản mới nhất (cố định), người dùng tự giải nén đè lên thư mục cũ.
+                    OpenInBrowser(LatestZipUrl);
+                    return new { };
                 default:
                     throw new ArgumentException("Lệnh không hỗ trợ: " + cmd);
             }
+        }
+
+        private const string LatestZipUrl = "https://github.com/trinhconghau22111999-arch/cha/releases/latest/download/Tivi-Windows.zip";
+
+        private static void OpenInBrowser(string url)
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
         }
 
         private static int Int(JsonElement a, string name, int def = 0) =>

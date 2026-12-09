@@ -10,6 +10,13 @@ namespace NativeTivi.Native
         [DllImport("user32.dll")]
         private static extern bool LockWorkStation();
 
+        [DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+        // Tắt tín hiệu màn hình (không tắt máy). Tương đương nút OFF trên app Android.
+        public static void MonitorOff() =>
+            SendMessage(new IntPtr(0xFFFF), 0x0112 /* WM_SYSCOMMAND */, new IntPtr(0xF170) /* SC_MONITORPOWER */, new IntPtr(2));
+
         public static object Run(string action, int delaySeconds)
         {
             int delay = Math.Clamp(delaySeconds, 0, 300);

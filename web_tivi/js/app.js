@@ -19,7 +19,8 @@
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
   /* ---------- thanh dưới + chuyển trang ---------- */
-  var PANES = [['home', 'Home', '🏠'], ['tv', 'TV', '📺'], ['yt', 'YouTube', '▶️'], ['web', 'Trình duyệt', '🌐'], ['note', 'Ghi chú', '📝'], ['xfer', 'Truyền tệp', '📡'], ['files', 'Tệp', '📂']];
+  var PANES = [['home', 'Home', '🏠'], ['tv', 'TV', '📺'], ['yt', 'YouTube', '▶️'], ['web', 'Trình duyệt', '🌐'], ['note', 'Ghi chú', '📝'], ['xfer', 'Truyền tệp', '📡'], ['settings', 'Cài đặt', '⚙️'], ['files', 'Tệp', '📂']];
+  var BAR = ['tv', 'yt', 'web', 'note', 'xfer', 'settings', 'files', 'home'];   // thứ tự thanh dưới (gần giống app Android)
   var cur = 'home', built = {};
   function show(id) {
     if (cur === 'note' && id !== 'note') post('noteFrame', { tv: 'noteFlush' });
@@ -34,12 +35,34 @@
   function post(frameId, msg) { var f = $(frameId); if (f && f.contentWindow) f.contentWindow.postMessage(msg, '*'); }
   function buildBar() {
     var bar = $('bar');
-    PANES.forEach(function (p) { bar.appendChild(el('button', { 'data-p': p[0], text: p[1], onclick: function () { show(p[0]); } })); });
+    BAR.forEach(function (id) {
+      var p = PANES.filter(function (x) { return x[0] === id; })[0];
+      bar.appendChild(el('button', { 'data-p': p[0], text: p[1], onclick: function () { show(p[0]); } }));
+    });
     bar.appendChild(el('span', { 'class': 'sp' }));
     bar.appendChild(el('button', { text: '⛶ Toàn màn hình', onclick: function () { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () {}); } }));
+    bar.appendChild(offButton());
     bar.appendChild(el('button', { text: '⟳ Cập nhật', onclick: updateApp }));
   }
+  // Nút OFF: nhấn = tắt màn hình (chỉ bản Windows); giữ 2 giây = mở mục Cài đặt (menu nguồn), như app Android
+  function offButton() {
+    var b = el('button', { text: '⏻ OFF', title: 'Nhấn: tắt màn hình. Giữ 2 giây: mở Cài đặt nguồn' });
+    var pressT = null, longDone = false;
+    b.addEventListener('pointerdown', function () { longDone = false; clearTimeout(pressT); pressT = setTimeout(function () { longDone = true; show('settings'); }, 2000); });
+    b.addEventListener('pointerup', function () { clearTimeout(pressT); });
+    b.addEventListener('pointerleave', function () { clearTimeout(pressT); });
+    b.addEventListener('click', function () {
+      if (longDone) return;
+      if (window.TiviNative && TiviNative.available) TiviNative.call('screen.off').catch(function (e) { toast('Lỗi: ' + e.message); });
+      else toast('Tắt màn hình chỉ có trên bản Windows (Tivi.exe)');
+    });
+    return b;
+  }
   function updateApp() {
+    if (window.TiviNative && TiviNative.available) {
+      TiviNative.call('update.open').then(function () { toast('Đã mở trang tải bản mới. Giải nén đè lên thư mục cũ.'); }).catch(function (e) { toast('Lỗi: ' + e.message); });
+      return;
+    }
     if (location.protocol === 'file:') {
       var d = el('div', { 'class': 'dlg' }, [el('h3', { text: 'Cập nhật' }),
         el('p', { text: 'Đang mở từ tệp trên máy. Tải bản mới nhất (.zip), giải nén đè lên thư mục cũ.' }),
