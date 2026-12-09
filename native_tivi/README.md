@@ -9,7 +9,7 @@ Vỏ WPF + WebView2 bọc giao diện `../web_tivi/` (dùng chung, không sao ch
 
 ## Build
 
-Cần .NET 8 SDK và Windows. Hoặc chỉ cần đẩy code lên GitHub: workflow `build-windows-native.yml` tự build và cung cấp file zip trong mục Actions.
+Cần .NET 8 SDK và Windows. Hoặc chỉ cần đẩy code lên GitHub: job `Build Tivi Windows (native .exe)` trong `build-all.yml` tự build và đưa vào release.
 
 ```
 dotnet publish native_tivi/NativeTivi.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o out
