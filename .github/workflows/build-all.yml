@@ -1,5 +1,5 @@
-# Mỗi lần chạy: build 3 app Android rồi tạo MỘT release (tag build-<số lần chạy>) chứa 3 file APK.
-# Tên file APK cố định (DK-TV-Gop.apk, Tivi-TV.apk, ScreenCast.apk) nên link .../releases/latest/download/<tên file> luôn trỏ tới bản mới nhất.
+# Mỗi lần chạy: build 3 app Android + đóng gói app web Windows rồi tạo MỘT release (tag build-<số lần chạy>) chứa 3 file APK + 1 file zip.
+# Tên file cố định (DK-TV-Gop.apk, Tivi-TV.apk, ScreenCast.apk, Tivi-Windows-Web.zip) nên link .../releases/latest/download/<tên file> luôn trỏ tới bản mới nhất.
 name: Build all apps
 
 on:
@@ -8,6 +8,7 @@ on:
       - "android_dktv/**"
       - "android_tivi/**"
       - "android_screencast/**"
+      - "web_tivi/**"
       - ".github/workflows/build-all.yml"
   workflow_dispatch:
 
@@ -115,9 +116,31 @@ jobs:
           path: android_screencast/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+  build-web:
+    name: Đóng gói Tivi Windows (web)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Kiểm tra cú pháp JS
+        run: |
+          for f in web_tivi/js/*.js web_tivi/channels.js web_tivi/sw.js; do node --check "$f"; done
+
+      - name: Nén thành zip (giải nén ra là có sẵn Chay-Tivi.bat)
+        run: |
+          mkdir -p out
+          cd web_tivi
+          zip -r ../out/Tivi-Windows-Web.zip . -x "README.md"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tivi-windows-web
+          path: out/Tivi-Windows-Web.zip
+          if-no-files-found: error
+
   release:
-    name: Tạo release gộp 3 app
-    needs: [build-dktv, build-tivi, build-screencast]
+    name: Tạo release gộp 4 app
+    needs: [build-dktv, build-tivi, build-screencast, build-web]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -135,31 +158,39 @@ jobs:
           name: ScreenCast-apk
           path: release-in/screencast
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: tivi-windows-web
+          path: release-in/web
+
       - name: Đặt tên file phát hành (tên cố định, không có số build)
         run: |
           mkdir -p release
           cp release-in/dktv/dktv-debug.apk "release/DK-TV-Gop.apk"
           cp release-in/tivi/tv-debug.apk "release/Tivi-TV.apk"
           cp release-in/screencast/app-debug.apk "release/ScreenCast.apk"
+          cp release-in/web/Tivi-Windows-Web.zip "release/Tivi-Windows-Web.zip"
           ls -la release
 
-      - name: Create Release (1 trang, 3 file APK)
+      - name: Create Release (1 trang, 3 file APK + 1 file zip)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: "Build #${{ github.run_number }}"
           make_latest: true
           body: |
-            Build #${{ github.run_number }} gồm 3 app Android:
+            Build #${{ github.run_number }} gồm 3 app Android + 1 app web Windows:
 
             - DK-TV-Gop.apk: app điều khiển từ xa tổng hợp (DK TV + DK TV 2), cài trên điện thoại Android.
             - Tivi-TV.apk: app tivi cài trên TV (nhận tệp từ điện thoại, nút Tệp để cài APK).
             - ScreenCast.apk: app "Ái-kara" (Tube for me) cài trên điện thoại, chiếu hình lên TV qua WiFi (WebRTC).
+            - Tivi-Windows-Web.zip: app Tivi bản web cho Windows (giải nén, bấm Chay-Tivi.bat).
 
             Link tải cố định (luôn là bản mới nhất):
             - https://github.com/${{ github.repository }}/releases/latest/download/DK-TV-Gop.apk
             - https://github.com/${{ github.repository }}/releases/latest/download/Tivi-TV.apk
             - https://github.com/${{ github.repository }}/releases/latest/download/ScreenCast.apk
+            - https://github.com/${{ github.repository }}/releases/latest/download/Tivi-Windows-Web.zip
           files: release/*
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

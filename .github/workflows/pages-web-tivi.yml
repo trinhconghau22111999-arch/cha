@@ -1,0 +1,24 @@
+# Chạy tay (Actions -> Run workflow) để đưa web_tivi lên GitHub Pages. Cần bật Settings -> Pages -> Source: GitHub Actions.
+name: Deploy web_tivi to Pages
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.dep.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web_tivi
+      - id: dep
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tivi cho Windows</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#05070d">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<main id="stage">
+  <section class="pane" id="p-home">
+    <div class="home">
+      <div id="clock">--:--</div>
+      <div id="date"></div>
+      <div class="tiles" id="tiles"></div>
+      <div class="hint">Mã ghép nối với điện thoại: <b>221199</b> · mở mục <b>Truyền tệp</b> để nhận tệp</div>
+    </div>
+  </section>
+  <section class="pane" id="p-tv"></section>
+  <section class="pane" id="p-yt"></section>
+  <section class="pane" id="p-web"></section>
+  <section class="pane" id="p-note"><iframe id="noteFrame" title="Ghi chú" src="ghichu.html"></iframe></section>
+  <section class="pane" id="p-xfer"><iframe id="xferFrame" title="Truyền tệp" src="truyentep.html" allow="camera; microphone; clipboard-read; clipboard-write; autoplay"></iframe></section>
+  <section class="pane light" id="p-files"></section>
+</main>
+<nav id="bar"></nav>
+<div id="toast"></div>
+<div id="modal" hidden></div>
+<script src="channels.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
