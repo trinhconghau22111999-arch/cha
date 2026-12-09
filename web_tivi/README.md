@@ -29,6 +29,18 @@ Dùng đúng app điều khiển `android_dktv` như điều khiển TV, mã gh�
 - Media: phát/dừng, tua ±10 giây, âm lượng cho video YouTube nhúng trong mục YouTube (và video/âm thanh trong Ghi chú/Truyền tệp).
 - Không làm được trên web: tắt/bật màn hình, chỉnh âm lượng hệ thống, điều khiển trang web bên ngoài được nhúng ở Trình duyệt/TV (trình duyệt cấm); lệnh chuột/phím chỉ tác động lên chính app này.
 
+## Tự bỏ qua quảng cáo YouTube (tiện ích đi kèm)
+
+Giống cách Qrtuxa làm: tìm nút "Bỏ qua quảng cáo" khi nó đã hiện thật trên màn hình ≥ 0,5 giây rồi bấm bằng **chuột thật** (không dùng `click()` giả vì YouTube nhận ra), điểm bấm ngẫu nhiên trong nút, mỗi lần cách nhau ≥ 2 giây. Chỉ bấm nút "Bỏ qua"; quảng cáo không có nút này thì vẫn phải xem hết.
+
+Trang web thường không chạm được vào bên trong khung YouTube nên cần cài tiện ích (thư mục `extension/`, dùng được cho cả video trong mục YouTube và các tab youtube.com):
+
+1. Edge: mở `edge://extensions` (Chrome: `chrome://extensions`), bật **Chế độ nhà phát triển**.
+2. Bấm **Tải tiện ích đã giải nén** → chọn thư mục `extension` (nằm trong thư mục đã giải nén).
+3. Nếu mở app bằng `Chay-Tivi.bat` thì không cần làm gì thêm; tiện ích tự chạy khi có quảng cáo.
+
+Lưu ý: lúc tiện ích bấm, trình duyệt hiện thanh "… đang gỡ lỗi trình duyệt này" trong vài giây (do dùng chuột thật qua giao thức debugger) — bình thường, tự tắt.
+
 ## Khác app Android (chưa có / không áp dụng trên Windows)
 
 - Chưa có: Ái Kara (đồng bộ YouTube với điện thoại), điều khiển TV từ app DKTV, bàn phím ảo, nút OFF/khởi động lại, chụp vùng màn hình, cắt ảnh trong Ghi chú (dùng Win+Shift+S rồi dán).

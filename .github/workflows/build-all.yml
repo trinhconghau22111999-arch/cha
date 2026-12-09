@@ -124,7 +124,7 @@ jobs:
 
       - name: Kiểm tra cú pháp JS
         run: |
-          for f in web_tivi/js/*.js web_tivi/channels.js web_tivi/sw.js; do node --check "$f"; done
+          for f in web_tivi/js/*.js web_tivi/extension/*.js web_tivi/channels.js web_tivi/sw.js; do node --check "$f"; done
 
       - name: Nén thành zip (giải nén ra là có sẵn Chay-Tivi.bat)
         run: |

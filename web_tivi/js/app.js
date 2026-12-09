@@ -117,7 +117,7 @@
     }
     inp.onkeydown = function (e) { if (e.key === 'Enter') go(); };
     root.appendChild(el('div', { 'class': 'frame' }, [el('div', { 'class': 'row' }, [inp, el('button', { 'class': 'btn', text: 'Phát / Tìm', onclick: go })]),
-      el('div', { 'class': 'note', text: 'Link video thì phát ngay trong ứng dụng; từ khoá thì mở trang tìm kiếm YouTube ở tab mới (YouTube không cho nhúng trang tìm kiếm).' }), holder]));
+      el('div', { 'class': 'note', text: 'Link video thì phát ngay trong ứng dụng; từ khoá thì mở trang tìm kiếm YouTube ở tab mới (YouTube không cho nhúng trang tìm kiếm). Muốn tự bỏ qua quảng cáo: cài tiện ích trong thư mục extension (xem README).' }), holder]));
   };
 
   /* ---------- Trình duyệt ---------- */
@@ -211,7 +211,10 @@
   /* ---------- thư từ các khung con ---------- */
   window.addEventListener('message', function (e) {
     var m = e.data || {};
-    if (m.tv === 'remote') { if (window.Remote) window.Remote.handle(m.json); }
+    if (m.tvAd === 'offset?') {          // tiện ích bỏ qua quảng cáo trong khung YouTube hỏi vị trí khung để bấm đúng chỗ
+      var fs = document.querySelectorAll('iframe');
+      for (var i = 0; i < fs.length; i++) if (fs[i].contentWindow === e.source) { var r = fs[i].getBoundingClientRect(); e.source.postMessage({ tvAd: 'offset', left: r.left, top: r.top }, '*'); break; }
+    } else if (m.tv === 'remote') { if (window.Remote) window.Remote.handle(m.json); }
     else if (m.tv === 'file' && m.blob) {
       putFile({ id: m.id, name: m.name, mime: m.mime || 'application/octet-stream', blob: m.blob, time: Date.now(), trashedAt: 0 }).then(function () { toast('📥 Đã nhận: ' + m.name); if (cur === 'files') renderFiles(); });
     } else if (m.tv === 'toast') toast(m.msg);
