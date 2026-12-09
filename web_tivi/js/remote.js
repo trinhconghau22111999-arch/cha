@@ -159,7 +159,10 @@
         break;
       case 'text': case 'enter': text(o); break;
       case 'media': media(o.cmd); break;
-      case 'volume': if ((o.level | 0) >= 0 && o.level <= 100) media('volume', o.level | 0); break;
+      case 'volume': if ((o.level | 0) >= 0 && o.level <= 100) {
+        if (window.TiviNative && window.TiviNative.available) window.TiviNative.call('volume.set', { level: o.level | 0 }).catch(function () {});  // bản Windows: âm lượng hệ thống
+        else media('volume', o.level | 0);
+      } break;
       case 'back': case 'home': if (window.TvApp) window.TvApp[o.action](); break;
     }
   }
