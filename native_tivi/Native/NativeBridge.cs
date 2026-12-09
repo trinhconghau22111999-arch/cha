@@ -30,6 +30,9 @@ namespace NativeTivi.Native
                 case "power.cancel":
                     Power.CancelPending();
                     return new { };
+                case "snip.start":
+                    Snip.Start();
+                    return new { };
                 case "screen.off":
                     Power.MonitorOff();
                     return new { };

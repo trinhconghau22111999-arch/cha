@@ -96,6 +96,10 @@
     briT = setTimeout(function () { TiviNative.call('brightness.set', { level: +bri.value }).catch(showErr); }, 150);
   });
 
+  var snipBtn = el('button', { text: '✂ Chụp một phần màn hình', onclick: function () {
+    TiviNative.call('snip.start').then(function () { status.textContent = 'Chọn vùng cần chụp. Ảnh sẽ tự lưu vào Tệp.'; }).catch(showErr);
+  } });
+  btns.appendChild(snipBtn);
   var box = el('div', { id: 'sys' }, [volRow, briRow, btns, status]);
   var settings = document.querySelector('#p-settings .home');
   var hint = document.getElementById('setHint');
@@ -106,5 +110,15 @@
   TiviNative.call('brightness.get').then(function (r) {
     if (r.supported) { bri.value = r.level; briVal.textContent = r.level; briRow.hidden = false; }
   }).catch(function () {});
-  TiviNative.onEvent(function (m) { if (m.event === 'volume') setVolUI(m.level, m.muted); });
+  TiviNative.onEvent(function (m) {
+    if (m.event === 'volume') setVolUI(m.level, m.muted);
+    else if (m.event === 'snip' && window.TvApp && window.TvApp.saveFile) {
+      var bin = atob(m.data), arr = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      var d = new Date(), name = 'Chụp vùng ' + d.getDate() + '-' + (d.getMonth() + 1) + ' ' + d.getHours() + 'h' + d.getMinutes() + '.png';
+      window.TvApp.saveFile(new Blob([arr], { type: 'image/png' }), name, 'image/png')
+        .then(function () { status.textContent = 'Đã lưu vào Tệp. Muốn chèn vào Ghi chú thì bấm Dán ảnh trong Ghi chú.'; })
+        .catch(showErr);
+    }
+  });
 })();

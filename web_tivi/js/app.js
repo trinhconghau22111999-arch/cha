@@ -253,7 +253,12 @@
       if (cur === 'note') { post('noteFrame', { tv: 'noteShowList' }); }
       if (cur !== 'home') show('home');
     },
-    home: function () { closeModal(); show('home'); }
+    home: function () { closeModal(); show('home'); },
+    // Lưu một ảnh/tệp vào mục Tệp (dùng cho ảnh chụp một phần trên bản Windows)
+    saveFile: function (blob, name, mime) {
+      var f = { id: 'f' + Date.now() + Math.random().toString(36).slice(2, 6), name: name, mime: mime, blob: blob, size: blob.size, time: Date.now() };
+      return putFile(f).then(function () { toast('Đã lưu vào Tệp: ' + name); if (cur === 'files') renderFiles(); });
+    }
   };
 
   /* ---------- khởi động ---------- */

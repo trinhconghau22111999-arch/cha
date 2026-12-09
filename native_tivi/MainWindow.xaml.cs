@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using NativeTivi.Native;
@@ -21,6 +22,13 @@ namespace NativeTivi
             InitializeComponent();
             Loaded += OnLoaded;
             Closed += (s, e) => _timer.Stop();
+            SourceInitialized += (s, e) =>
+            {
+                HwndSource src = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
+                src.AddHook(WndProc);
+                Snip.Attach(src.Handle);
+            };
+            Snip.Captured += OnSnipCaptured;
         }
 
         private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -72,6 +80,19 @@ namespace NativeTivi
 
             string json = JsonSerializer.Serialize(new { id, ok, result, error });
             Web.CoreWebView2?.PostWebMessageAsJson(json);
+        }
+
+        private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (msg == Snip.WM_CLIPBOARDUPDATE) Snip.OnClipboardUpdate();
+            return IntPtr.Zero;
+        }
+
+        private void OnSnipCaptured(string b64)
+        {
+            CoreWebView2 core = Web.CoreWebView2;
+            if (core == null) return;
+            core.PostWebMessageAsJson(JsonSerializer.Serialize(new { @event = "snip", data = b64 }));
         }
 
         private void PushVolumeIfChanged()
