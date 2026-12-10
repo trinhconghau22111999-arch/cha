@@ -7,6 +7,12 @@ Vỏ WPF + WebView2 bọc giao diện `../web_tivi/` (dùng chung, không sao ch
 - Nguồn: khoá màn hình, ngủ, khởi động lại, tắt máy (có hẹn giờ, huỷ được).
 - Điện thoại (DKTV) chỉnh âm lượng là chỉnh âm lượng Windows thật.
 
+## Trang thật như app Android (WebView2 riêng)
+
+Trong `Tivi.exe`, mục **YouTube**, **Trình duyệt** và kênh **TV** chạy trong các WebView2 riêng đặt đè lên vùng nội dung (chừa 40px thanh nút phía dưới), nên mở được youtube.com và mọi trang web như WebView trên Android, không bị giới hạn nhúng iframe. Có chặn host quảng cáo, tự bỏ qua quảng cáo YouTube (`web_tivi/inject/yt.js`, lấy từ app Android), kênh TV phóng video phủ kín khung (`inject/tv.js`), xem toàn màn hình được. Nút ← lùi trong lịch sử trang trước khi về Home. Menu và hộp thoại (HTML) tự ẩn khung native khi mở.
+
+Lệnh thêm: `view.show {name: yt|web|tv, url, top}`, `view.hide {pause}`, `view.stop`, `view.back`; cùng `keyboard`, `settings`, `update.open`, `app.exit`. Điện thoại điều khiển (chuột/phím) chưa tác động được lên các khung này.
+
 ## Build
 
 Cần .NET 8 SDK và Windows. Hoặc chỉ cần đẩy code lên GitHub: job `Build Tivi Windows (native .exe)` trong `build-all.yml` tự build và đưa vào release.
