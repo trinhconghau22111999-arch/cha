@@ -31,7 +31,7 @@ namespace NativeTivi.Native
                 case "power.cancel":
                     Power.CancelPending();
                     return new { };
-                case "keyboard":
+                case "keyboard.os":
                     Process.Start(new ProcessStartInfo("osk.exe") { UseShellExecute = true });
                     return new { };
                 case "settings":

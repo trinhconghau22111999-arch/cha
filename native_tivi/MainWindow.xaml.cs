@@ -68,6 +68,7 @@ namespace NativeTivi
                 JsonElement args = root.TryGetProperty("args", out JsonElement a) ? a : default;
                 result = cmd != null && cmd.StartsWith("view.", StringComparison.Ordinal)
                     ? HandleView(cmd, args)
+                    : cmd == "keyboard" ? ToggleKeyboard()
                     : NativeBridge.Handle(cmd, args);
             }
             catch (Exception ex)
@@ -170,6 +171,49 @@ namespace NativeTivi
                 default:
                     throw new ArgumentException("Lệnh không hỗ trợ: " + cmd);
             }
+        }
+
+        // ===== Bàn phím mini Telex (nổi, không chiếm tiêu điểm): gõ vào khung đang hiện, hoặc giao diện chính (Ghi chú...) =====
+        private MiniKeyboardWindow _kb;
+
+        private object ToggleKeyboard()
+        {
+            if (_kb == null)
+            {
+                _kb = new MiniKeyboardWindow(KbSend, KbEnter) { Owner = this };
+                _kb.Show();
+                _kb.PlaceBottomCenter(Root);
+                Closed += (s, e) => { try { _kb.Close(); } catch { } };
+                return new { open = true };
+            }
+            if (_kb.IsVisible) { _kb.Hide(); return new { open = false }; }
+            _kb.ResetWord();
+            _kb.Show();
+            return new { open = true };
+        }
+
+        private CoreWebView2 KbTarget()
+        {
+            if (_active != null && _views.TryGetValue(_active, out WebView2 wv) && wv.CoreWebView2 != null && wv.Visibility == Visibility.Visible)
+                return wv.CoreWebView2;
+            return Web.CoreWebView2;
+        }
+
+        private CoreWebView2 _kbLast;
+
+        private void KbSend(int del, string ins)
+        {
+            CoreWebView2 core = KbTarget();
+            if (core == null) return;
+            if (core != _kbLast) { _kbLast = core; if (del > 0) del = 0; }   // đổi khung: không xoá nhầm chữ của khung cũ
+            for (int i = 0; i < Math.Min(200, del); i++) Key(core, "Backspace", "Backspace", 8, null);
+            if (!string.IsNullOrEmpty(ins)) Cdp(core, "Input.insertText", new { text = ins });
+        }
+
+        private void KbEnter()
+        {
+            CoreWebView2 core = KbTarget();
+            if (core != null) Key(core, "Enter", "Enter", 13, "\r");
         }
 
         private async Task ShowViewAsync(string name, string url, double top)

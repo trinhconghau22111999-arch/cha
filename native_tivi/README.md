@@ -13,6 +13,10 @@ Trong `Tivi.exe`, mục **YouTube**, **Trình duyệt** và kênh **TV** chạy 
 
 Lệnh thêm: `view.show {name: yt|web|tv, url, top}`, `view.hide {pause}`, `view.stop`, `view.back`; cùng `keyboard`, `settings`, `update.open`, `app.exit`. Điện thoại điều khiển (DKTV, mã 221199) điều khiển được cả các khung này: con trỏ xanh vẽ ngay trong trang (`inject/cursor.js`), di chuyển / bấm / bấm giữ (chuột phải) / cuộn / kéo thả và gõ chữ, Enter, phím ▲▼◀▶ + OK đều là chuột và phím **thật** gửi qua giao thức DevTools (`Input.dispatchMouseEvent`, `Input.dispatchKeyEvent`, `Input.insertText`), nên cả nút "Bỏ qua quảng cáo" cũng bấm được. Media: phát/dừng, tua ±10 giây cho video đang xem; âm lượng vẫn là âm lượng Windows. Lùi / Home từ điện thoại hoạt động như nút ← và Home. Lệnh cầu nối thêm: `view.remote`.
 
+## Bàn phím mini Telex
+
+Nút **Bàn phím** (⌨) mở bàn phím mini nổi giống app TV Android (gõ tiếng Việt Telex, VN/EN, ⇧, ⌫ giữ để xoá liên tục, ↵). Là cửa sổ riêng luôn nằm trên và không chiếm tiêu điểm, nên chữ vào đúng ô đang chọn trong YouTube, Trình duyệt và Ghi chú (gửi qua DevTools như điện thoại điều khiển). Kéo thanh trên cùng để di chuyển, ✕ để đóng. Ngưng gõ hơn 4 giây hoặc đổi khung thì tính là từ mới. Bàn phím ảo của Windows vẫn gọi được bằng lệnh `keyboard.os`.
+
 ## Build
 
 Cần .NET 8 SDK và Windows. Hoặc chỉ cần đẩy code lên GitHub: job `Build Tivi Windows (native .exe)` trong `build-all.yml` tự build và đưa vào release.
