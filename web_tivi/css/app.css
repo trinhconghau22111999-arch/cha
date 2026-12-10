@@ -110,3 +110,8 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .brtab-add{flex:0 0 auto;border:1px solid var(--edge);border-radius:8px;padding:6px 12px;background:var(--btn);color:var(--btxt);cursor:pointer;font:inherit}
 .brquick{display:flex;gap:6px;flex-wrap:wrap}
 .brquick button{padding:6px 10px;border-radius:8px;border:1px solid var(--edge);background:var(--btn);color:var(--btxt);cursor:pointer;font:inherit}
+
+/* Phím ▲▼◀▶ + OK từ điện thoại: ô chọn (viền neon như Android; thanh dưới viền vàng) */
+.rc-sel{outline:3px solid var(--neon)!important;outline-offset:2px!important;box-shadow:0 0 0 3px rgba(0,229,255,.25);transition:outline-color .15s}
+.chip.rc-sel{background:#00838f!important;border-color:var(--neon)!important}
+#bar .rc-sel{outline-color:var(--focus)!important;outline-offset:-3px!important;box-shadow:none}

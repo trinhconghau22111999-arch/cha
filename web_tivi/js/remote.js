@@ -74,22 +74,58 @@
     }
   }
 
-  /* ---- phím mũi tên: nhảy ô chọn theo hướng ---- */
-  function spatial(dir) {
-    var a = document.activeElement;
-    if (a && a.tagName === 'IFRAME') { try { a.contentWindow.postMessage({ tv: 'rcKey', key: dir }, '*'); } catch (e) {} return; }
+  /* ---- phím mũi tên: ô chọn (viền neon, thanh dưới viền vàng như Android), nhảy theo hướng, mục chọn cuộn giữa màn hình ---- */
+  var rcCur = null;
+  function rcValid(e) { return !!e && document.body.contains(e) && e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden'; }
+  function rcCandidates() {
     var sel = 'button,a[href],input,textarea,select,[tabindex]:not([tabindex="-1"]),iframe';
-    var list = Array.prototype.filter.call(document.querySelectorAll(sel), function (e) { var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' && e !== a; });
-    var from = (a && a !== document.body) ? a.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 };
-    var fx = from.left + from.width / 2, fy = from.top + from.height / 2, best = null, bs = 1e12;
+    var modal = document.getElementById('modal'), menu = document.getElementById('menu');
+    var scopes;
+    if (modal && !modal.hidden) scopes = [modal];                                   // hộp thoại: chỉ chọn trong hộp
+    else if (menu && !menu.hidden) scopes = [menu];                                 // menu: chỉ chọn trong menu
+    else { var pane = document.querySelector('[id^="p-"].on'); scopes = (pane ? [pane] : []).concat([document.getElementById('bar')]); }   // trang đang mở + thanh dưới
+    var out = [];
+    scopes.forEach(function (sc) {
+      if (!sc) return;
+      Array.prototype.forEach.call(sc.querySelectorAll(sel), function (e) {
+        var r = e.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' && out.indexOf(e) < 0) out.push(e);
+      });
+    });
+    return out;
+  }
+  function rcSelect(e) {
+    if (rcCur) rcCur.classList.remove('rc-sel');
+    rcCur = e; e.classList.add('rc-sel');
+    try { e.focus({ preventScroll: true }); } catch (x) { }
+    if (e.scrollIntoView && !(e.closest && e.closest('#bar'))) e.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+  }
+  function spatial(dir) {
+    var act = document.activeElement;
+    if (act && act.tagName === 'IFRAME') { try { act.contentWindow.postMessage({ tv: 'rcKey', key: dir }, '*'); } catch (e) {} return; }
+    var list = rcCandidates();
+    if (!list.length) return;
+    var cur = rcValid(rcCur) && list.indexOf(rcCur) >= 0 ? rcCur : null;
+    if (!cur) {                                   // chưa có ô chọn: bắt đầu từ ô đầu tiên (trên-trái)
+      if (act && act !== document.body && list.indexOf(act) >= 0) cur = act;
+      else {
+        rcSelect(list.slice().sort(function (a, b) {
+          var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+          return (Math.round(ra.top / 24) - Math.round(rb.top / 24)) || (ra.left - rb.left);
+        })[0]);
+        return;
+      }
+    }
+    var r0 = cur.getBoundingClientRect(), fx = r0.left + r0.width / 2, fy = r0.top + r0.height / 2, best = null, bs = Infinity;
     list.forEach(function (e) {
+      if (e === cur) return;
       var r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, dx = x - fx, dy = y - fy, ok, main, cross;
       if (dir === 'up') { ok = dy < -2; main = -dy; cross = Math.abs(dx); } else if (dir === 'down') { ok = dy > 2; main = dy; cross = Math.abs(dx); }
       else if (dir === 'left') { ok = dx < -2; main = -dx; cross = Math.abs(dy); } else { ok = dx > 2; main = dx; cross = Math.abs(dy); }
-      if (!ok && a && a !== document.body) return;
+      if (!ok) return;
       var sc = main + cross * 2.5; if (sc < bs) { bs = sc; best = e; }
     });
-    if (best) { best.focus(); if (best.scrollIntoView) best.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+    if (best) rcSelect(best);
   }
   function okKey() {
     var a = document.activeElement;
