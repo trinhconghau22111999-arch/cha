@@ -115,6 +115,8 @@ namespace NativeTivi
             }
         }
 
+        private const string MobileUa = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36";
+
         private static string ReadInject(string file)
         {
             try { return File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "web", "inject", file)); }
@@ -223,8 +225,12 @@ namespace NativeTivi
             };
             if (name == "yt")
             {
+                // Giao diện YouTube bản điện thoại như Android: UA Chrome Android (YouTube tự trả m.youtube.com)
+                core.Settings.UserAgent = MobileUa;
                 string js = ReadInject("yt.js");
                 if (js.Length > 0) await core.AddScriptToExecuteOnDocumentCreatedAsync(js);
+                string hide = ReadInject("yt-hide.js");   // ẩn Shorts, thanh lọc trang chủ, danh sách phát bên cạnh
+                if (hide.Length > 0) await core.AddScriptToExecuteOnDocumentCreatedAsync(hide);
             }
             else if (name == "tv")
             {
