@@ -131,8 +131,36 @@
     if (menuOpen()) { closeMenu(); return; }
     var m = $('menu'), t = el('div', { 'class': 'tiles' });
     PANES.slice(1).forEach(function (p) { t.appendChild(el('button', { 'class': 'tile', onclick: function () { show(p[0]); } }, [el('i', { text: p[2] }), document.createTextNode(p[1])])); });
-    m.innerHTML = ''; m.appendChild(t); m.onclick = function (e) { if (e.target === m) closeMenu(); };
+    m.innerHTML = ''; m.classList.toggle('apps', NATIVE());
+    if (NATIVE()) {
+      t.className = 'tiles mini';
+      var grid = el('div', { 'class': 'appgrid' }, [el('div', { 'class': 'hint', text: 'Đang đọc danh sách ứng dụng...' })]);
+      m.appendChild(el('div', { 'class': 'menubox' }, [t, grid]));
+      loadApps(grid);
+    } else m.appendChild(t);
+    m.onclick = function (e) { if (e.target === m) closeMenu(); };
     m.hidden = false; btns.menu.classList.add('on'); syncView();
+  }
+  /* Menu trên Windows: ứng dụng trong Start Menu, có biểu tượng, chạm một lần là mở */
+  function loadApps(grid) {
+    TiviNative.call('apps.list', {}).then(function (r) {
+      grid.innerHTML = '';
+      var list = (r && r.apps) || [], queue = [];
+      if (!list.length) { grid.appendChild(el('div', { 'class': 'hint', text: 'Không tìm thấy ứng dụng nào trong Start Menu.' })); return; }
+      list.forEach(function (a) {
+        var img = el('img', { 'class': 'aic', alt: '' });
+        var b = el('button', { 'class': 'app', title: a.name, onclick: function () {
+          TiviNative.call('apps.launch', { id: a.id }).then(function () { toast('Đang mở ' + a.name); closeMenu(); }).catch(function (e) { toast('Lỗi: ' + (e && e.message ? e.message : e)); });
+        } }, [img, el('span', { text: a.name })]);
+        grid.appendChild(b); queue.push([a.id, img]);
+      });
+      var i = 0;                                   // nạp biểu tượng lần lượt, không chặn giao diện
+      (function next() {
+        if (i >= queue.length || !menuOpen()) return;
+        var q = queue[i++];
+        TiviNative.call('apps.icon', { id: q[0] }).then(function (x) { if (x && x.icon) q[1].src = x.icon; }).catch(function () {}).then(function () { setTimeout(next, 0); });
+      })();
+    }).catch(function (e) { grid.innerHTML = ''; grid.appendChild(el('div', { 'class': 'hint', text: 'Lỗi đọc danh sách ứng dụng: ' + (e && e.message ? e.message : e) })); });
   }
 
   /* ---- Cài đặt / Cập nhật / bàn phím / OFF / X ---- */

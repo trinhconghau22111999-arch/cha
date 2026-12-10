@@ -46,6 +46,12 @@ namespace NativeTivi.Native
                         Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
                         return new { };
                     }
+                case "apps.list":
+                    return StartMenuApps.List();
+                case "apps.icon":
+                    return StartMenuApps.GetIcon(Int(args, "id", -1));
+                case "apps.launch":
+                    return StartMenuApps.Launch(Int(args, "id", -1));
                 case "app.exit":
                     System.Windows.Application.Current.Dispatcher.BeginInvoke(new Action(() => System.Windows.Application.Current.Shutdown()));
                     return new { };
