@@ -18,6 +18,8 @@
         wv.postMessage({ id: id, cmd: cmd, args: args || {} });
       });
     },
+    /* gửi lệnh không chờ trả lời (dùng cho lệnh dồn dập như di chuột) */
+    post: function (cmd, args) { if (wv) wv.postMessage({ id: 0, cmd: cmd, args: args || {} }); },
     onEvent: function (fn) { listeners.push(fn); }
   };
   if (!wv) return;

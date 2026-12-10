@@ -134,10 +134,16 @@
   function hideCursor() { if (cursor) cursor.style.display = 'none'; }
   function place() { if (!placed) { cx = innerWidth / 2; cy = innerHeight / 2; placed = true; } }
 
+  var FWD = { move: 1, click: 1, longclick: 1, scroll: 1, dragstart: 1, dragend: 1, mouse: 1, key: 1, text: 1, enter: 1, media: 1 };
   function handle(json) {
     var o; try { o = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { return; }
     if (!o || !isTop) return;
     if (o.hasOwnProperty('mouse') && o.action !== 'mouse') mouseOn = !!o.mouse;
+    // Đang xem YouTube / Trình duyệt / TV trong khung WebView2 riêng của Tivi.exe: chuyển lệnh sang khung đó (chuột/phím thật)
+    if (FWD[o.action] && window.NativeViewActive && window.NativeViewActive() && window.TiviNative && window.TiviNative.available) {
+      if (o.action === 'mouse') mouseOn = o.on !== false;
+      hideCursor(); window.TiviNative.post('view.remote', o); return;
+    }
     switch (o.action) {
       case 'move':
         if (!mouseOn) return; place();

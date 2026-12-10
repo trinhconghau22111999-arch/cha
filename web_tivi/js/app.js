@@ -31,9 +31,11 @@
   function syncView(pause) {
     if (!NATIVE()) return;
     var overlay = menuOpen() || !$('modal').hidden;     // Menu / hộp thoại là HTML nên khung native phải nhường chỗ
-    if (want && !overlay) { var w = want; want = { name: w.name, top: w.top }; TiviNative.call('view.show', w).catch(noop); }
-    else TiviNative.call('view.hide', { pause: !!pause && !want }).catch(noop);
+    if (want && !overlay) { var w = want; want = { name: w.name, top: w.top }; shown = w.name; TiviNative.call('view.show', w).catch(noop); }
+    else { shown = null; TiviNative.call('view.hide', { pause: !!pause && !want }).catch(noop); }
   }
+  var shown = null;                     // khung native đang hiện (remote.js dựa vào đây để chuyển lệnh điện thoại sang khung đó)
+  window.NativeViewActive = function () { return shown; };
   function webTop() { var r = $('p-web').querySelector('.row'); return r ? Math.ceil(r.getBoundingClientRect().bottom) + 2 : 56; }
   function enterPane(id) {
     if (!NATIVE()) return;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
@@ -161,6 +162,9 @@ namespace NativeTivi
                         }
                         return new { went };
                     }
+                case "view.remote":
+                    RemoteToView(args);
+                    return new { };
                 default:
                     throw new ArgumentException("Lệnh không hỗ trợ: " + cmd);
             }
@@ -204,6 +208,9 @@ namespace NativeTivi
             };
             core.ContainsFullScreenElementChanged += (s, e) => SetFullscreen(core.ContainsFullScreenElement, wv);
             core.SourceChanged += (s, e) => PostEvent(new { @event = "viewurl", name, url = core.Source });
+            string cur = ReadInject("cursor.js");
+            if (cur.Length > 0) await core.AddScriptToExecuteOnDocumentCreatedAsync(cur);
+            core.NavigationCompleted += (s, e) => { if (_active == name && _placed && _mouseOn) ShowCursor(wv, true); };
             core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
             core.WebResourceRequested += (s, e) =>
             {
@@ -253,6 +260,147 @@ namespace NativeTivi
                     _ = wv.CoreWebView2.ExecuteScriptAsync("document.querySelectorAll('video,audio').forEach(function(v){try{v.pause()}catch(e){}})");
                 wv.Visibility = Visibility.Collapsed;
             }
+        }
+
+        // ===== Điện thoại điều khiển (DKTV) -> khung WebView2 đang hiện: chuột / phím / chữ thật qua giao thức DevTools =====
+        private double _cx, _cy;
+        private bool _placed, _mouseOn = true, _drag;
+
+        private static double Num(JsonElement o, string name) =>
+            o.ValueKind == JsonValueKind.Object && o.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
+
+        private static string Text(JsonElement o, string name) =>
+            o.ValueKind == JsonValueKind.Object && o.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() : "";
+
+        private static void Cdp(CoreWebView2 core, string method, object p)
+        {
+            try { _ = core.CallDevToolsProtocolMethodAsync(method, JsonSerializer.Serialize(p)); } catch { }
+        }
+
+        private void Mouse(CoreWebView2 core, string type, string button, int buttons, int clicks, double dy)
+        {
+            Cdp(core, "Input.dispatchMouseEvent", new { type, x = _cx, y = _cy, button, buttons, clickCount = clicks, deltaX = 0, deltaY = dy });
+        }
+
+        private static void Key(CoreWebView2 core, string key, string code, int vk, string text)
+        {
+            Cdp(core, "Input.dispatchKeyEvent", new { type = string.IsNullOrEmpty(text) ? "rawKeyDown" : "keyDown", key, code, windowsVirtualKeyCode = vk, nativeVirtualKeyCode = vk, text = text ?? "" });
+            Cdp(core, "Input.dispatchKeyEvent", new { type = "keyUp", key, code, windowsVirtualKeyCode = vk, nativeVirtualKeyCode = vk });
+        }
+
+        private void ShowCursor(WebView2 wv, bool show)
+        {
+            if (wv.CoreWebView2 == null) return;
+            string js = string.Format(CultureInfo.InvariantCulture, "window.__tvCur&&window.__tvCur({0},{1},{2})", _cx, _cy, show ? "true" : "false");
+            _ = wv.CoreWebView2.ExecuteScriptAsync(js);
+        }
+
+        private void RemoteToView(JsonElement o)
+        {
+            if (_active == null || !_views.TryGetValue(_active, out WebView2 wv) || wv.CoreWebView2 == null || wv.Visibility != Visibility.Visible) return;
+            CoreWebView2 core = wv.CoreWebView2;
+            string act = Text(o, "action");
+            if (o.TryGetProperty("mouse", out JsonElement mEl) && act != "mouse" && (mEl.ValueKind == JsonValueKind.True || mEl.ValueKind == JsonValueKind.False))
+                _mouseOn = mEl.ValueKind == JsonValueKind.True;
+            double w = Math.Max(1, wv.ActualWidth), h = Math.Max(1, wv.ActualHeight);
+            if (!_placed) { _cx = w / 2; _cy = h / 2; _placed = true; }
+            _cx = Math.Max(0, Math.Min(w - 1, _cx));
+            _cy = Math.Max(0, Math.Min(h - 1, _cy));
+
+            switch (act)
+            {
+                case "move":
+                    if (!_mouseOn) return;
+                    _cx = Math.Max(0, Math.Min(w - 1, _cx + (int)Num(o, "dx") * 1.6));
+                    _cy = Math.Max(0, Math.Min(h - 1, _cy + (int)Num(o, "dy") * 1.6));
+                    Mouse(core, "mouseMoved", "none", _drag ? 1 : 0, 0, 0);
+                    ShowCursor(wv, true);
+                    break;
+                case "click":
+                    if (!_mouseOn) return;
+                    ClickAt(core, wv);
+                    break;
+                case "longclick":
+                    if (!_mouseOn) return;
+                    Mouse(core, "mouseMoved", "none", 0, 0, 0);
+                    Mouse(core, "mousePressed", "right", 2, 1, 0);
+                    Mouse(core, "mouseReleased", "right", 0, 1, 0);
+                    ShowCursor(wv, true);
+                    break;
+                case "scroll":
+                    if (!_mouseOn) return;
+                    Mouse(core, "mouseWheel", "none", 0, 0, -(int)Num(o, "dy") * 12);
+                    ShowCursor(wv, true);
+                    break;
+                case "dragstart":
+                    if (!_mouseOn) return;
+                    _drag = true;
+                    Mouse(core, "mouseMoved", "none", 0, 0, 0);
+                    Mouse(core, "mousePressed", "left", 1, 1, 0);
+                    ShowCursor(wv, true);
+                    break;
+                case "dragend":
+                    if (_drag) { _drag = false; Mouse(core, "mouseReleased", "left", 0, 1, 0); }
+                    break;
+                case "mouse":
+                    _mouseOn = !(o.TryGetProperty("on", out JsonElement onEl) && onEl.ValueKind == JsonValueKind.False);
+                    ShowCursor(wv, _mouseOn);
+                    break;
+                case "key":
+                    {
+                        string k = Text(o, "key");
+                        if (_mouseOn)
+                        {
+                            // chuột bật: mũi tên dịch con trỏ 60px, OK = bấm
+                            if (k == "ok") { ClickAt(core, wv); return; }
+                            if (k == "up") _cy -= 60; else if (k == "down") _cy += 60; else if (k == "left") _cx -= 60; else if (k == "right") _cx += 60; else return;
+                            _cx = Math.Max(0, Math.Min(w - 1, _cx));
+                            _cy = Math.Max(0, Math.Min(h - 1, _cy));
+                            Mouse(core, "mouseMoved", "none", 0, 0, 0);
+                            ShowCursor(wv, true);
+                        }
+                        else
+                        {
+                            ShowCursor(wv, false);
+                            if (k == "ok") Key(core, "Enter", "Enter", 13, "\r");
+                            else if (k == "up") Key(core, "ArrowUp", "ArrowUp", 38, null);
+                            else if (k == "down") Key(core, "ArrowDown", "ArrowDown", 40, null);
+                            else if (k == "left") Key(core, "ArrowLeft", "ArrowLeft", 37, null);
+                            else if (k == "right") Key(core, "ArrowRight", "ArrowRight", 39, null);
+                        }
+                        break;
+                    }
+                case "enter":
+                    Key(core, "Enter", "Enter", 13, "\r");
+                    break;
+                case "text":
+                    {
+                        int del = Math.Max(0, Math.Min(200, (int)Num(o, "del")));
+                        for (int i = 0; i < del; i++) Key(core, "Backspace", "Backspace", 8, null);
+                        string ins = Text(o, "ins");
+                        if (ins.Length > 0) Cdp(core, "Input.insertText", new { text = ins });
+                        if (Text(o, "action") == "enter") Key(core, "Enter", "Enter", 13, "\r");
+                        break;
+                    }
+                case "media":
+                    {
+                        string cmd = Text(o, "cmd");
+                        string body = cmd == "playpause" ? "v.paused?v.play():v.pause()"
+                                    : cmd == "rew" ? "v.currentTime=Math.max(0,v.currentTime-10)"
+                                    : cmd == "fwd" ? "v.currentTime+=10" : "";
+                        if (body.Length > 0)
+                            _ = core.ExecuteScriptAsync("(function(){var v=document.querySelector('video.html5-main-video')||document.querySelector('video');if(v){try{" + body + "}catch(e){}}})()");
+                        break;
+                    }
+            }
+        }
+
+        private void ClickAt(CoreWebView2 core, WebView2 wv)
+        {
+            Mouse(core, "mouseMoved", "none", 0, 0, 0);
+            Mouse(core, "mousePressed", "left", 1, 1, 0);
+            Mouse(core, "mouseReleased", "left", 0, 1, 0);
+            ShowCursor(wv, true);
         }
 
         private void PushVolumeIfChanged()

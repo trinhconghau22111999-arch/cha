@@ -11,7 +11,7 @@ Vỏ WPF + WebView2 bọc giao diện `../web_tivi/` (dùng chung, không sao ch
 
 Trong `Tivi.exe`, mục **YouTube**, **Trình duyệt** và kênh **TV** chạy trong các WebView2 riêng đặt đè lên vùng nội dung (chừa 40px thanh nút phía dưới), nên mở được youtube.com và mọi trang web như WebView trên Android, không bị giới hạn nhúng iframe. Có chặn host quảng cáo, tự bỏ qua quảng cáo YouTube (`web_tivi/inject/yt.js`, lấy từ app Android), kênh TV phóng video phủ kín khung (`inject/tv.js`), xem toàn màn hình được. Nút ← lùi trong lịch sử trang trước khi về Home. Menu và hộp thoại (HTML) tự ẩn khung native khi mở.
 
-Lệnh thêm: `view.show {name: yt|web|tv, url, top}`, `view.hide {pause}`, `view.stop`, `view.back`; cùng `keyboard`, `settings`, `update.open`, `app.exit`. Điện thoại điều khiển (chuột/phím) chưa tác động được lên các khung này.
+Lệnh thêm: `view.show {name: yt|web|tv, url, top}`, `view.hide {pause}`, `view.stop`, `view.back`; cùng `keyboard`, `settings`, `update.open`, `app.exit`. Điện thoại điều khiển (DKTV, mã 221199) điều khiển được cả các khung này: con trỏ xanh vẽ ngay trong trang (`inject/cursor.js`), di chuyển / bấm / bấm giữ (chuột phải) / cuộn / kéo thả và gõ chữ, Enter, phím ▲▼◀▶ + OK đều là chuột và phím **thật** gửi qua giao thức DevTools (`Input.dispatchMouseEvent`, `Input.dispatchKeyEvent`, `Input.insertText`), nên cả nút "Bỏ qua quảng cáo" cũng bấm được. Media: phát/dừng, tua ±10 giây cho video đang xem; âm lượng vẫn là âm lượng Windows. Lùi / Home từ điện thoại hoạt động như nút ← và Home. Lệnh cầu nối thêm: `view.remote`.
 
 ## Build
 
