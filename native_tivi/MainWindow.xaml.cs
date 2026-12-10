@@ -70,6 +70,7 @@ namespace NativeTivi
                     ? HandleView(cmd, args)
                     : cmd == "keyboard" ? ToggleKeyboard()
                     : cmd == "window.front" ? BringToFront()
+                    : cmd == "update.run" ? StartUpdate(args)
                     : NativeBridge.Handle(cmd, args);
             }
             catch (Exception ex)
@@ -123,6 +124,16 @@ namespace NativeTivi
         {
             try { return File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "web", "inject", file)); }
             catch { return ""; }
+        }
+
+        // ===== Tự cập nhật (nút Cập nhật): chạy nền, tiến trình gửi về giao diện qua sự kiện "update" =====
+        private object StartUpdate(JsonElement args)
+        {
+            string url = args.ValueKind == JsonValueKind.Object && args.TryGetProperty("url", out JsonElement u) && u.ValueKind == JsonValueKind.String
+                ? u.GetString() : "";
+            _ = SelfUpdater.RunAsync(url, (state, text) =>
+                Dispatcher.BeginInvoke(new Action(() => PostEvent(new { @event = "update", state, text }))));
+            return new { started = true };
         }
 
         private void PostEvent(object o)

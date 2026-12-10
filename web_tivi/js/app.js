@@ -196,7 +196,7 @@
   }
   var UPDATE_URL = 'https://github.com/trinhconghau22111999-arch/cha/releases/latest/download/Tivi-Windows.zip';
   function updateApp() {
-    if (window.TiviNative && TiviNative.available) { toast('Đang mở link tải bản mới (Tivi-Windows.zip)...'); nat('update.open', { url: UPDATE_URL }); return; }
+    if (window.TiviNative && TiviNative.available) { nat('update.run', { url: UPDATE_URL }); return; }   // tải, giải nén, tự cài và mở lại (tiến trình: sự kiện 'update')
     if (location.protocol === 'file:') {
       var d = el('div', { 'class': 'dlg' }, [el('h3', { text: 'Cập nhật' }),
         el('p', { text: 'Đang mở từ tệp trên máy. Tải bản mới nhất (.zip), giải nén đè lên thư mục cũ.' }),
@@ -407,6 +407,7 @@
   if (window.TiviNative && TiviNative.onEvent) TiviNative.onEvent(function (m) {
     if (m.event === 'viewurl' && m.name === 'web' && webInput && m.url && m.url !== 'about:blank') webInput.value = m.url;
     else if (m.event === 'viewerror') toast('Lỗi khung ' + m.name + ': ' + m.message);
+    else if (m.event === 'update') toast(m.text);
   });
 
   /* ---------- khởi động ---------- */
