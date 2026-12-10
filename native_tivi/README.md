@@ -17,6 +17,10 @@ Lệnh thêm: `view.show {name: yt|web|tv, url, top}`, `view.hide {pause}`, `vie
 
 Nút **Bàn phím** (⌨) mở bàn phím mini nổi giống app TV Android (gõ tiếng Việt Telex, VN/EN, ⇧, ⌫ giữ để xoá liên tục, ↵). Là cửa sổ riêng luôn nằm trên và không chiếm tiêu điểm, nên chữ vào đúng ô đang chọn trong YouTube, Trình duyệt và Ghi chú (gửi qua DevTools như điện thoại điều khiển). Kéo thanh trên cùng để di chuyển, ✕ để đóng. Ngưng gõ hơn 4 giây hoặc đổi khung thì tính là từ mới. Bàn phím ảo của Windows vẫn gọi được bằng lệnh `keyboard.os`.
 
+## Toàn màn hình
+
+Khi video/trang đang xem toàn màn hình, thanh dưới bị che. Một nút ← nổi ở góc trên trái (`FullscreenBackWindow.cs`, cửa sổ riêng luôn nằm trên như bàn phím mini) để thoát toàn màn hình, giống app Android. Esc vẫn dùng được.
+
 ## Tự cập nhật
 
 Nút **Cập nhật** (giống Android): tải `Tivi-Windows.zip` mới nhất từ GitHub Releases, giải nén vào thư mục tạm, thoát Tivi, rồi một script PowerShell chép đè lên thư mục cài đặt (không xoá file cũ) và mở lại `Tivi.exe`. Nếu chép lỗi thì khôi phục `Tivi.exe` cũ. Nhật ký: `%TEMP%\TiviUpdate_*\update.log`. Lệnh cầu nối: `update.run {url}` (chỉ nhận link của repo này), tiến trình gửi về qua sự kiện `update {state, text}`.

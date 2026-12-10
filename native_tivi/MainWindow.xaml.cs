@@ -306,9 +306,50 @@ namespace NativeTivi
             }
         }
 
+        // ===== Nút ← nổi khi xem toàn màn hình (như Android khi thanh dưới bị ẩn) =====
+        private FullscreenBackWindow _fsBack;
+
+        private void ShowFullscreenBack(bool on)
+        {
+            if (!on)
+            {
+                if (_fsBack != null && _fsBack.IsVisible) _fsBack.Hide();
+                return;
+            }
+            if (_fsBack == null)
+            {
+                _fsBack = new FullscreenBackWindow(ExitFullscreenFromButton) { Owner = this };
+                LocationChanged += (s, e) => PlaceFsBack();
+                SizeChanged += (s, e) => PlaceFsBack();
+                Closed += (s, e) => { try { _fsBack.Close(); } catch { } };
+            }
+            PlaceFsBack();
+            if (!_fsBack.IsVisible) _fsBack.Show();
+        }
+
+        private void PlaceFsBack()
+        {
+            if (_fsBack == null) return;
+            _fsBack.Left = Left + 8;
+            _fsBack.Top = Top + 8;
+        }
+
+        private async void ExitFullscreenFromButton()
+        {
+            try
+            {
+                if (_active != null && _views.TryGetValue(_active, out WebView2 wv) && wv.CoreWebView2 != null)
+                    await wv.CoreWebView2.ExecuteScriptAsync("if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();");
+            }
+            catch { }
+            // Nếu trang không tự thoát, đưa cửa sổ về bình thường (SetFullscreen(false) chạy lại an toàn)
+            if (_full && _active != null && _views.TryGetValue(_active, out WebView2 v2)) SetFullscreen(false, v2);
+        }
+
         private void SetFullscreen(bool on, WebView2 wv)
         {
             _full = on;
+            ShowFullscreenBack(on);
             if (on)
             {
                 WindowStyle = WindowStyle.None;
@@ -326,6 +367,7 @@ namespace NativeTivi
         private void HideViews(bool pause)
         {
             _active = null;
+            ShowFullscreenBack(false);
             if (_full) { _full = false; WindowStyle = WindowStyle.SingleBorderWindow; }
             foreach (WebView2 wv in _views.Values)
             {
