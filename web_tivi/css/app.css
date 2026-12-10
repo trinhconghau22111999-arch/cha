@@ -1,41 +1,68 @@
-:root{--bg:#05070d;--card:rgba(255,255,255,.06);--line:rgba(25,227,255,.35);--txt:#e9f7ff;--mut:#8aa3b5;--ac:#19e3ff;--ac2:#c026ff;--yel:#ffd21f;--red:#e53935}
+:root{--bg:#05070d;--card:rgba(255,255,255,.06);--line:#2a3556;--txt:#e9f7ff;--mut:#8aa3b5;--ac:#00e5ff;--ac2:#c026ff;--yel:#ffd21f;--red:#e53935;--bar:#0a0d16;--btn:#151b2d;--btxt:#e3eaff;--edge:#2a3556;--chip:#141a2b;--neon:#00e5ff;--mag:#ff2bd6;--focus:#ffea00}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--txt);font-family:"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden}
-#stage{position:absolute;inset:0 0 64px 0}
-.pane{position:absolute;inset:0;display:none;overflow:auto;background:radial-gradient(900px 500px at 85% -10%,#12304a 0%,transparent 60%),linear-gradient(160deg,#0a1222,#05070d)}
+#stage{position:absolute;inset:0 0 40px 0}
+.pane{position:absolute;inset:0;display:none;overflow:auto;background:#05070d}
 .pane.on{display:block}
 .pane.light{background:#fff;color:#111}
 .pane iframe{width:100%;height:100%;border:0;display:block;background:#fff}
 #p-xfer iframe{background:transparent}
-#bar{position:fixed;left:0;right:0;bottom:0;height:64px;display:flex;gap:8px;align-items:center;padding:8px 12px;background:#0a0f1c;border-top:1px solid var(--line);overflow-x:auto}
-#bar button{flex:0 0 auto;height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:rgba(25,227,255,.06);color:var(--txt);font:600 15px "Segoe UI",Roboto,Arial,sans-serif;cursor:pointer;white-space:nowrap}
-#bar button:hover{background:rgba(25,227,255,.18)}
-#bar button.on{background:linear-gradient(135deg,var(--ac),#2a6cff);color:#04101a;border-color:transparent}
-#bar .sp{flex:1}
-.home{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center}
-#clock{font-size:96px;font-weight:300;letter-spacing:2px;text-shadow:0 0 28px rgba(25,227,255,.45)}
-#date{font-size:22px;color:var(--mut);margin-bottom:22px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;width:min(760px,100%)}
-.tile{padding:22px 10px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--txt);font:600 17px "Segoe UI",Roboto,Arial,sans-serif;cursor:pointer}
-.tile:hover{border-color:var(--ac);box-shadow:0 0 18px rgba(25,227,255,.3)}
+#p-home{background:#000 url(../img/wallpaper.jpg) center/cover no-repeat}
+
+/* ---- thanh dưới kiểu gaming: giống app TV Android (cao 40, viền neon mảnh phía trên, nút đều nhau) ---- */
+#bar{position:fixed;left:0;right:0;bottom:0;height:40px;display:flex;align-items:stretch;padding:3px 6px 3px 4px;background:var(--bar);box-shadow:inset 0 1px 0 0 transparent;z-index:30;gap:0}
+#bar::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,#00e5ff,#7c4dff,#ff2bd6)}
+#bar .grp{flex:1;min-width:0;display:flex;gap:4px}
+#bar button{font:700 11px "Segoe UI",Roboto,Arial,sans-serif;letter-spacing:.02em;text-transform:uppercase;color:var(--btxt);background:var(--btn);border:1px solid var(--edge);border-radius:6px;padding:0 4px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:clip}
+#bar .grp button{flex:1 1 0;min-width:40px}
+#bar button:hover{border-color:#4a5a8a}
+#bar button.on{color:#fff;border:2px solid rgba(255,255,255,.8)}
+#bar button[hidden]{display:none}
+#bar button.b-menu.on{background:#3a7bff}#bar button.b-tv.on{background:#00acc1}#bar button.b-yt.on{background:#ff1744}
+#bar button.b-web.on{background:#1e88e5}#bar button.b-note.on{background:#ffa000}#bar button.b-files.on{background:#00b85c}
+#bar button.b-kb{flex:0 0 44px;margin-left:10px;background:#2e9e5b;color:#fff;letter-spacing:0;font-size:15px}
+#bar button.b-x{flex:0 0 44px;margin-left:4px;background:#ffc107;border-color:#ffd54f;color:#fff}
+#bar button.b-off{flex:0 0 44px;margin-left:4px;background:#d50000;border-color:#ff8a80;color:#fff}
+#bar .st{display:flex;align-items:center;font:700 13px "Segoe UI",Roboto,Arial,sans-serif;color:var(--neon);white-space:nowrap;padding-left:14px}
+#bar .st span{padding-right:12px}#bar .st span:last-child{padding-right:0}
+#bar .st span:empty{display:none}
+#bar button:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+.arrow{display:inline-block;width:20px;height:12px;vertical-align:middle;background:linear-gradient(currentColor,currentColor) center/100% 3px no-repeat;position:relative}
+.arrow::before{content:"";position:absolute;left:0;top:50%;width:9px;height:9px;border-left:3px solid currentColor;border-bottom:3px solid currentColor;transform:translateY(-50%) rotate(45deg);transform-origin:center}
+
+/* ---- Menu (thay cho danh sách ứng dụng Android) ---- */
+#menu{position:fixed;left:0;right:0;top:0;bottom:40px;background:rgba(16,16,24,.94);z-index:25;overflow:auto;display:flex;align-items:center;justify-content:center}
+#menu[hidden]{display:none}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;width:min(760px,92%)}
+.tile{padding:22px 10px;border:1px solid var(--edge);border-radius:8px;background:var(--chip);color:#fff;font:700 16px "Segoe UI",Roboto,Arial,sans-serif;cursor:pointer}
+.tile:hover{border-color:var(--neon);box-shadow:0 0 18px rgba(0,229,255,.3)}
 .tile i{display:block;font-style:normal;font-size:30px;margin-bottom:6px}
-.hint{margin-top:22px;color:var(--mut);font-size:14px}
-.wrap{padding:20px;max-width:1100px;margin:0 auto}
-h2{margin:0 0 14px;font-size:22px}
-.chips{display:flex;flex-wrap:wrap;gap:10px}
-.chip{padding:12px 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:600 15px "Segoe UI",Roboto,Arial,sans-serif;cursor:pointer}
-.chip:hover{border-color:var(--ac)}
-.row{display:flex;gap:10px;align-items:center;margin-bottom:14px}
-input[type=text]{flex:1;min-width:0;height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#0b1426;color:var(--txt);font:16px "Segoe UI",Roboto,Arial,sans-serif}
-.btn{height:44px;padding:0 18px;border-radius:12px;border:0;background:linear-gradient(135deg,var(--ac),#2a6cff);color:#04101a;font:700 15px "Segoe UI",Roboto,Arial,sans-serif;cursor:pointer;white-space:nowrap}
-.btn.sec{background:rgba(255,255,255,.1);color:var(--txt)}
+
+/* ---- Trang chủ: hình nền + bảng hệ thống (âm lượng, độ sáng) ---- */
+.home{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:18px;text-align:center}
+.hint{color:var(--mut);font-size:14px}
+#sys{background:rgba(10,13,22,.78);border:1px solid var(--edge);border-radius:8px;padding:12px 16px;backdrop-filter:blur(4px)}
+
+.wrap{padding:12px 12px 16px;max-width:1280px;margin:0 auto}
+h2{margin:0 0 10px;font-size:20px;text-align:center;font-weight:700}
+.row h2{margin:0;text-align:left}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chips.one{grid-template-columns:1fr}
+.chip{height:64px;padding:0 10px;border-radius:8px;border:1px solid var(--edge);background:var(--chip);color:#fff;font:16px "Segoe UI",Roboto,Arial,sans-serif;cursor:pointer}
+.chips.one .chip{height:56px}
+.chip:hover,.chip:focus-visible{background:#00838f;border:3px solid var(--neon)}
+.row{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+input[type=text]{flex:1;min-width:0;height:40px;padding:0 12px;border-radius:6px;border:1px solid var(--edge);background:#0b1426;color:#fff;font:16px "Segoe UI",Roboto,Arial,sans-serif}
+.btn{height:40px;padding:0 16px;border-radius:6px;border:1px solid var(--edge);background:var(--chip);color:#fff;font:700 14px "Segoe UI",Roboto,Arial,sans-serif;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--neon)}
+.btn.sec{background:var(--btn)}
 .frame{position:absolute;inset:0;display:flex;flex-direction:column}
-.frame .row{margin:10px 12px}
+.frame .row{margin:8px 10px}
 .frame iframe{flex:1;width:100%;border:0;background:#fff}
-.note{color:var(--mut);font-size:13px;padding:0 14px 8px}
-.pane.light .fh{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid #e3e3e3;position:sticky;top:0;background:#fff;z-index:2}
+.note{color:var(--mut);font-size:13px;padding:0 12px 6px}
+.pane.light .fh{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #e3e3e3;position:sticky;top:0;background:#fff;z-index:2}
 .fh b{font-size:18px}.fh .sp{flex:1}
-.fbtn{border:1px solid #cfd6dd;background:#f4f6f8;color:#111;border-radius:10px;padding:9px 14px;font:600 14px "Segoe UI",Roboto,Arial,sans-serif;cursor:pointer}
+.fbtn{border:1px solid #cfd6dd;background:#f4f6f8;color:#111;border-radius:6px;padding:9px 14px;font:600 14px "Segoe UI",Roboto,Arial,sans-serif;cursor:pointer}
 .fbtn.red{background:var(--red);color:#fff;border-color:var(--red)}
 .frow{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid #eee}
 .frow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
@@ -43,11 +70,20 @@ input[type=text]{flex:1;min-width:0;height:44px;padding:0 14px;border-radius:12p
 .frow small{color:#667}
 .frow img{width:44px;height:44px;object-fit:cover;border-radius:8px;background:#eee}
 .empty{padding:40px;text-align:center;color:#889}
-#toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
+.tvopen{position:absolute;top:8px;right:10px;z-index:3;padding:6px 12px;border-radius:6px;border:1px solid var(--edge);background:rgba(10,13,22,.7);color:#fff;font:600 13px "Segoe UI",Roboto,Arial,sans-serif;text-decoration:none;opacity:.55}
+.tvopen:hover{opacity:1;border-color:var(--neon)}
+#toast{position:fixed;left:50%;bottom:56px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
 #modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:40}
 #modal[hidden]{display:none}
-.dlg{background:#fff;color:#111;border-radius:16px;padding:20px;min-width:300px;max-width:92vw}
-.dlg h3{margin:0 0 12px}.dlg .opt{display:block;width:100%;text-align:left;margin:6px 0;padding:12px 14px;border:1px solid #cfd6dd;border-radius:10px;background:#f4f6f8;font:15px "Segoe UI",Roboto,Arial,sans-serif;cursor:pointer}
+.dlg{background:#fff;color:#111;border-radius:12px;padding:20px;min-width:300px;max-width:92vw;max-height:88vh;overflow:auto}
+.dlg h3{margin:0 0 12px}.dlg .opt{display:block;width:100%;text-align:left;margin:6px 0;padding:12px 14px;border:1px solid #cfd6dd;border-radius:8px;background:#f4f6f8;font:15px "Segoe UI",Roboto,Arial,sans-serif;cursor:pointer}
 .dlg .opt.cur{background:var(--ac);border-color:var(--ac);font-weight:700}
+/* bảng kiểu gaming (Ẩn/hiện nút, Tắt nguồn) */
+.dlg.game{background:#0a0d16;color:#e3eaff;border:2px solid var(--neon);box-shadow:0 0 24px rgba(0,229,255,.25)}
+.dlg.game .opt{background:var(--chip);color:#e3eaff;border:1px solid var(--edge)}
+.dlg.game .opt.off{opacity:.45;text-decoration:line-through}
+.dlg.game .opt.red{background:#d50000;border-color:#ff8a80;color:#fff}
+.dlg.game .cols{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.dlg.game h4{margin:8px 0 2px;color:var(--neon);font-size:13px;letter-spacing:.06em;text-transform:uppercase}
 
 button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}

@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Text.Json;
 
 namespace NativeTivi.Native
@@ -29,6 +30,24 @@ namespace NativeTivi.Native
                     return Power.Run(Str(args, "action"), Int(args, "delay", 5));
                 case "power.cancel":
                     Power.CancelPending();
+                    return new { };
+                case "keyboard":
+                    Process.Start(new ProcessStartInfo("osk.exe") { UseShellExecute = true });
+                    return new { };
+                case "settings":
+                    Process.Start(new ProcessStartInfo("ms-settings:") { UseShellExecute = true });
+                    return new { };
+                case "update.open":
+                    {
+                        string url = Str(args, "url");
+                        // Chỉ mở đúng link phát hành của repo này
+                        if (!url.StartsWith("https://github.com/trinhconghau22111999-arch/cha/releases/", StringComparison.Ordinal))
+                            throw new ArgumentException("Link không hợp lệ");
+                        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+                        return new { };
+                    }
+                case "app.exit":
+                    System.Windows.Application.Current.Dispatcher.BeginInvoke(new Action(() => System.Windows.Application.Current.Shutdown()));
                     return new { };
                 default:
                     throw new ArgumentException("Lệnh không hỗ trợ: " + cmd);

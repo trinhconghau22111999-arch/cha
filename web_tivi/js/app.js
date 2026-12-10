@@ -18,28 +18,134 @@
   function ls(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  /* ---------- thanh dưới + chuyển trang ---------- */
+  /* ---------- thanh dưới + chuyển trang (giống thanh dưới app TV Android) ---------- */
   var PANES = [['home', 'Home', '🏠'], ['tv', 'TV', '📺'], ['yt', 'YouTube', '▶️'], ['web', 'Trình duyệt', '🌐'], ['note', 'Ghi chú', '📝'], ['xfer', 'Truyền tệp', '📡'], ['files', 'Tệp', '📂']];
-  var cur = 'home', built = {};
+  var CLS = { tv: 'b-tv', yt: 'b-yt', web: 'b-web', note: 'b-note', files: 'b-files' };
+  var cur = 'home', built = {}, btns = {}, tvBackFn = null;
   function show(id) {
     if (cur === 'note' && id !== 'note') post('noteFrame', { tv: 'noteFlush' });
-    cur = id;
+    cur = id; closeMenu();
     PANES.forEach(function (p) { $('p-' + p[0]).classList.toggle('on', p[0] === id); });
-    Array.prototype.forEach.call($('bar').querySelectorAll('button[data-p]'), function (b) { b.classList.toggle('on', b.dataset.p === id); });
+    Object.keys(btns).forEach(function (k) { btns[k].classList.toggle('on', k === id); });
     if (!built[id]) { built[id] = true; if (builders[id]) builders[id](); }
     if (id === 'files') renderFiles();
     if (id === 'note') post('noteFrame', { tv: 'noteShowList' });
     try { location.hash = id; } catch (e) {}
   }
   function post(frameId, msg) { var f = $(frameId); if (f && f.contentWindow) f.contentWindow.postMessage(msg, '*'); }
-  function buildBar() {
-    var bar = $('bar');
-    PANES.forEach(function (p) { bar.appendChild(el('button', { 'data-p': p[0], text: p[1], onclick: function () { show(p[0]); } })); });
-    bar.appendChild(el('span', { 'class': 'sp' }));
-    bar.appendChild(el('button', { text: '⛶ Toàn màn hình', onclick: function () { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () {}); } }));
-    bar.appendChild(el('button', { text: '⟳ Cập nhật', onclick: updateApp }));
+
+  // Bấm lại nút đang mở: về trang chủ của mục đó (như Android)
+  function onMode(id) { if (cur === id) { if (id === 'tv' && tvBackFn) tvBackFn(true); else if (id === 'files') { inTrash = false; renderFiles(); } return; } show(id); if (id === 'tv' && tvBackFn) tvBackFn(true); }
+
+  function gbtn(text, cls, fn) { var b = el('button', { 'class': cls || '', text: text }); b.onclick = fn; return b; }
+  var HIDE_KEY = 'tv_hidden_bar';
+  function hiddenSet() { return ls(HIDE_KEY, []); }
+  var BAR_NAMES = ['Menu', 'TV', 'YouTube', 'Trình duyệt', 'Ghi chú', 'Cài đặt', 'Tệp', 'Home', 'Cập nhật', '← (Thoát)', 'Bàn phím', 'X', 'OFF'];
+  var RIGHT_NAMES = ['Pin', 'Giờ', 'Ngày dương', 'Âm lịch'];
+  var barEls = {}, stEls = {};
+  function applyBarVisibility() {
+    var h = hiddenSet();
+    Object.keys(barEls).forEach(function (n) { barEls[n].hidden = n !== 'X' && h.indexOf(n) >= 0; });
+    RIGHT_NAMES.forEach(function (n) { stEls[n].hidden = h.indexOf(n) >= 0; });
   }
+  function buildBar() {
+    var bar = $('bar'), grp = el('div', { 'class': 'grp' });
+    function add(name, node) { barEls[name] = node; grp.appendChild(node); }
+    add('Menu', gbtn('Menu', 'b-menu', toggleMenu)); btns.menu = barEls.Menu;
+    add('TV', gbtn('TV', 'b-tv', function () { onMode('tv'); })); btns.tv = barEls.TV;
+    add('YouTube', gbtn('YouTube', 'b-yt', function () { onMode('yt'); })); btns.yt = barEls.YouTube;
+    add('Trình duyệt', gbtn('Trình duyệt', 'b-web', function () { onMode('web'); })); btns.web = barEls['Trình duyệt'];
+    add('Ghi chú', gbtn('Ghi chú', 'b-note', function () { onMode('note'); })); btns.note = barEls['Ghi chú'];
+    add('Cài đặt', gbtn('Cài đặt', '', openSettings));
+    add('Tệp', gbtn('Tệp', 'b-files', function () { onMode('files'); })); btns.files = barEls['Tệp'];
+    add('Home', gbtn('Home', '', function () { window.TvApp.home(); }));
+    add('Cập nhật', gbtn('Cập nhật', '', updateApp));
+    var back = gbtn('', '', function () { window.TvApp.back(); }); back.setAttribute('aria-label', 'Thoát'); back.title = 'Thoát';
+    back.appendChild(el('span', { 'class': 'arrow' })); add('← (Thoát)', back);
+    bar.appendChild(grp);
+    var st = el('div', { 'class': 'st' });
+    RIGHT_NAMES.forEach(function (n) { stEls[n] = el('span'); st.appendChild(stEls[n]); });
+    bar.appendChild(st);
+    var kb = gbtn('⌨', 'b-kb', openKeyboard); kb.title = 'Bàn phím'; barEls['Bàn phím'] = kb; bar.appendChild(kb);
+    var x = gbtn('X', 'b-x', function () { confirmExit(); }); barEls.X = x; bar.appendChild(x);
+    holdPress(x, 1000, showBarToggleDialog);           // nhấn giữ 1 giây: bảng Ẩn/hiện nút (như Android)
+    var off = gbtn('OFF', 'b-off', function () { lockScreen(); }); barEls.OFF = off; bar.appendChild(off);
+    holdPress(off, 1000, showPowerDialog);             // nhấn giữ 1 giây: bảng tắt nguồn
+    applyBarVisibility();
+  }
+  // nhấn thường = onclick; nhấn giữ đủ ms = fn (và bỏ click đi kèm)
+  function holdPress(b, ms, fn) {
+    var t = null, held = false;
+    b.addEventListener('pointerdown', function () { held = false; clearTimeout(t); t = setTimeout(function () { held = true; fn(); }, ms); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { b.addEventListener(ev, function () { clearTimeout(t); }); });
+    b.addEventListener('click', function (e) { if (held) { held = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  }
+
+  /* ---- pin / giờ / ngày / âm lịch ở góc phải thanh dưới ---- */
+  var batt = null;
+  function battText() {
+    if (!batt) return '';
+    var pct = Math.round(batt.level * 100);
+    return (batt.charging ? 'sạc ' : '') + 'Pin ' + pct + '%';
+  }
+  function tickStatus() {
+    var d = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+    stEls['Pin'].textContent = battText();
+    stEls['Giờ'].textContent = p2(d.getHours()) + ':' + p2(d.getMinutes());
+    var dow = d.getDay() === 0 ? 'CN' : 'T' + (d.getDay() + 1);
+    stEls['Ngày dương'].textContent = dow + ' ' + d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear();
+    try { var l = window.solarToLunar(d.getDate(), d.getMonth() + 1, d.getFullYear()); stEls['Âm lịch'].textContent = 'ÂL ' + l[0] + '/' + l[1] + (l[3] === 1 ? ' nhuận' : ''); } catch (e) {}
+  }
+  function initBattery() {
+    if (!navigator.getBattery) return;
+    navigator.getBattery().then(function (b) { batt = b; ['levelchange', 'chargingchange'].forEach(function (ev) { b.addEventListener(ev, tickStatus); }); tickStatus(); }).catch(function () {});
+  }
+
+  /* ---- Menu: danh sách mục (thay cho danh sách ứng dụng Android) ---- */
+  function menuOpen() { return !$('menu').hidden; }
+  function closeMenu() { $('menu').hidden = true; if (btns.menu) btns.menu.classList.remove('on'); }
+  function toggleMenu() {
+    if (menuOpen()) { closeMenu(); return; }
+    var m = $('menu'), t = el('div', { 'class': 'tiles' });
+    PANES.slice(1).forEach(function (p) { t.appendChild(el('button', { 'class': 'tile', onclick: function () { show(p[0]); } }, [el('i', { text: p[2] }), document.createTextNode(p[1])])); });
+    m.innerHTML = ''; m.appendChild(t); m.onclick = function (e) { if (e.target === m) closeMenu(); };
+    m.hidden = false; btns.menu.classList.add('on');
+  }
+
+  /* ---- Cài đặt / Cập nhật / bàn phím / OFF / X ---- */
+  function nat(cmd, args, okMsg) {
+    if (!window.TiviNative || !TiviNative.available) { toast('Chỉ dùng được trong ứng dụng Tivi.exe'); return Promise.resolve(); }
+    return TiviNative.call(cmd, args || {}).then(function (r) { if (okMsg) toast(okMsg); return r; }).catch(function (e) { toast('Lỗi: ' + (e && e.message ? e.message : e)); });
+  }
+  function openSettings() { if (window.TiviNative && TiviNative.available) nat('settings'); else chooseKeep(); }
+  function openKeyboard() { nat('keyboard'); }
+  function lockScreen() { nat('power', { action: 'lock' }); }
+  function confirmExit() {
+    var d = el('div', { 'class': 'dlg game' }, [el('h3', { text: 'Thoát Tivi?' }), el('p', { text: 'Đóng ứng dụng Tivi trên máy này.' }),
+      el('button', { 'class': 'opt red', text: 'Thoát', onclick: function () { closeModal(); if (window.TiviNative && TiviNative.available) nat('app.exit'); else window.close(); } }),
+      el('button', { 'class': 'opt', text: 'Huỷ', onclick: closeModal })]);
+    modal(d);
+  }
+  function showPowerDialog() {
+    function ask(label, action, delay) { return el('button', { 'class': 'opt' + (action === 'shutdown' || action === 'restart' ? ' red' : ''), text: label, onclick: function () { closeModal(); nat('power', { action: action, delay: delay || 0 }, action === 'shutdown' || action === 'restart' ? 'Sẽ thực hiện sau ' + delay + ' giây — bấm "Huỷ hẹn" để dừng' : ''); } }); }
+    modal(el('div', { 'class': 'dlg game' }, [el('h3', { text: 'Nguồn' }), ask('Khoá màn hình', 'lock'), ask('Ngủ', 'sleep'), ask('Khởi động lại (5 giây)', 'restart', 5), ask('Tắt máy (5 giây)', 'shutdown', 5),
+      el('button', { 'class': 'opt', text: 'Huỷ hẹn tắt/khởi động', onclick: function () { closeModal(); nat('power.cancel', {}, 'Đã huỷ hẹn giờ'); } }),
+      el('button', { 'class': 'opt', text: 'Đóng', onclick: closeModal })]));
+  }
+  function showBarToggleDialog() {
+    function render() {
+      var h = hiddenSet(), d = el('div', { 'class': 'dlg game' }, [el('h3', { text: 'Ẩn / hiện nút' })]), cols = el('div', { 'class': 'cols' }), l = el('div', null, [el('h4', { text: 'Thanh nút' })]), r = el('div', null, [el('h4', { text: 'Góc phải' })]);
+      function row(n) { var off = h.indexOf(n) >= 0; return el('button', { 'class': 'opt' + (off ? ' off' : ''), text: (off ? '○ ' : '● ') + n, onclick: function () { var x = hiddenSet(), i = x.indexOf(n); if (i >= 0) x.splice(i, 1); else x.push(n); lsSet(HIDE_KEY, x); applyBarVisibility(); render(); } }); }
+      BAR_NAMES.filter(function (n) { return n !== 'X'; }).forEach(function (n) { l.appendChild(row(n)); });
+      RIGHT_NAMES.forEach(function (n) { r.appendChild(row(n)); });
+      cols.appendChild(l); cols.appendChild(r); d.appendChild(cols);
+      d.appendChild(el('button', { 'class': 'opt', text: 'Xong', onclick: closeModal })); modal(d);
+    }
+    render();
+  }
+  var UPDATE_URL = 'https://github.com/trinhconghau22111999-arch/cha/releases/latest/download/Tivi-Windows.zip';
   function updateApp() {
+    if (window.TiviNative && TiviNative.available) { toast('Đang mở link tải bản mới (Tivi-Windows.zip)...'); nat('update.open', { url: UPDATE_URL }); return; }
     if (location.protocol === 'file:') {
       var d = el('div', { 'class': 'dlg' }, [el('h3', { text: 'Cập nhật' }),
         el('p', { text: 'Đang mở từ tệp trên máy. Tải bản mới nhất (.zip), giải nén đè lên thư mục cũ.' }),
@@ -51,48 +157,40 @@
       .then(function () { toast('Đang tải bản mới...'); setTimeout(function () { location.reload(); }, 400); });
   }
 
-  /* ---------- Home ---------- */
-  function tickClock() {
-    var d = new Date(), p2 = function (n) { return (n < 10 ? '0' : '') + n; };
-    $('clock').textContent = p2(d.getHours()) + ':' + p2(d.getMinutes());
-    var days = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'];
-    $('date').textContent = days[d.getDay()] + ', ' + p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear();
-  }
-  function buildTiles() {
-    PANES.slice(1).forEach(function (p) {
-      var b = el('button', { 'class': 'tile', onclick: function () { show(p[0]); } }, [el('i', { text: p[2] }), document.createTextNode(p[1])]);
-      $('tiles').appendChild(b);
-    });
-  }
-
   var builders = {};
 
-  /* ---------- TV: kênh truyền hình ---------- */
+  /* ---------- TV: kênh truyền hình (giống TvPane Android: Chọn Kênh -> danh sách kênh -> xem toàn khung) ---------- */
   builders.tv = function () {
-    var root = $('p-tv'), groups = (window.TV_CHANNELS || {}).groups || [];
+    var root = $('p-tv'), groups = (window.TV_CHANNELS || {}).groups || [], level = 0, curG = -1;
     function list() {
-      root.innerHTML = '';
-      var w = el('div', { 'class': 'wrap' }, [el('h2', { text: 'Truyền hình' })]);
+      level = 0; curG = -1; root.innerHTML = '';
+      var w = el('div', { 'class': 'wrap' }, [el('h2', { text: 'Chọn Kênh' })]);
       var c = el('div', { 'class': 'chips' });
       groups.forEach(function (g, i) { c.appendChild(el('button', { 'class': 'chip', text: g.name, onclick: function () { chans(i); } })); });
       w.appendChild(c); root.appendChild(w);
     }
     function chans(gi) {
-      var g = groups[gi]; root.innerHTML = '';
-      var w = el('div', { 'class': 'wrap' }, [el('div', { 'class': 'row' }, [el('button', { 'class': 'btn sec', text: '← Quay lại', onclick: list }), el('h2', { text: g.name })])]);
-      var c = el('div', { 'class': 'chips' });
+      var g = groups[gi];
+      if (g.channels.length === 1) { curG = gi; play(gi, g.channels[0]); return; }      // đài chỉ có 1 kênh: xem luôn
+      level = 1; curG = gi; root.innerHTML = '';
+      var w = el('div', { 'class': 'wrap' }, [el('h2', { text: g.name })]);
+      var c = el('div', { 'class': 'chips one' });
       g.channels.forEach(function (ch) { c.appendChild(el('button', { 'class': 'chip', text: ch.name, onclick: function () { play(gi, ch); } })); });
       w.appendChild(c); root.appendChild(w);
     }
     function play(gi, ch) {
-      root.innerHTML = '';
+      level = 2; root.innerHTML = '';
       var f = el('div', { 'class': 'frame' }, [
-        el('div', { 'class': 'row' }, [el('button', { 'class': 'btn sec', text: '← Kênh', onclick: function () { chans(gi); } }), el('b', { text: ch.name }), el('span', { 'class': 'sp', style: 'flex:1' }),
-          el('a', { 'class': 'btn', href: ch.url, target: '_blank', rel: 'noopener', style: 'display:flex;align-items:center;text-decoration:none', text: 'Mở tab mới ↗' })]),
-        el('div', { 'class': 'note', text: 'Nếu khung trống: trang kênh không cho nhúng vào ứng dụng, bấm "Mở tab mới".' }),
+        el('a', { 'class': 'tvopen', href: ch.url, target: '_blank', rel: 'noopener', title: 'Nếu khung trống: trang kênh không cho nhúng vào ứng dụng', text: 'Mở tab mới ↗' }),
         el('iframe', { src: ch.url, allow: 'autoplay; fullscreen; encrypted-media', allowfullscreen: '' })]);
       root.appendChild(f);
     }
+    // ← Thoát: đang xem -> về danh sách kênh (hoặc danh sách đài); bấm lại nút TV (toHome) -> về Chọn Kênh
+    tvBackFn = function (toHome) {
+      if (toHome || level === 0) { list(); return level === 0 && !toHome ? false : true; }
+      if (level === 2 && curG >= 0 && groups[curG].channels.length > 1) { chans(curG); return true; }
+      list(); return true;
+    };
     list();
   };
 
@@ -227,14 +325,16 @@
     back: function () {
       if (!$('modal').hidden) { closeModal(); return; }
       if (cur === 'files' && inTrash) { inTrash = false; renderFiles(); return; }
+      if (menuOpen()) { closeMenu(); return; }
+      if (cur === 'tv' && tvBackFn && tvBackFn(false)) return;      // TV: lùi từng bước, cuối cùng về Home
       if (cur === 'note') { post('noteFrame', { tv: 'noteShowList' }); }
       if (cur !== 'home') show('home');
     },
-    home: function () { closeModal(); show('home'); }
+    home: function () { closeModal(); closeMenu(); show('home'); }
   };
 
   /* ---------- khởi động ---------- */
-  buildBar(); buildTiles(); tickClock(); setInterval(tickClock, 15000);
+  buildBar(); tickStatus(); setInterval(tickStatus, 15000); initBattery();
   $('noteFrame').addEventListener('load', function () { if (cur === 'note') post('noteFrame', { tv: 'noteShowList' }); });
   // Truyền tệp phải nạp sẵn để luôn nhận được tệp (như dịch vụ chạy ngầm trên TV)
   built.xfer = true;

@@ -41,13 +41,13 @@
     (kids || []).forEach(function (c) { e.appendChild(c); });
     return e;
   }
-  var css = '#sys{margin:18px auto 0;max-width:620px;display:grid;gap:12px;color:inherit}' +
+  var css = '#sys{margin:0 auto;width:min(620px,100%);display:grid;gap:12px;color:inherit}' +
     '#sys [hidden]{display:none!important}' +
     '#sys .row{display:flex;align-items:center;gap:12px}' +
     '#sys .ic{width:32px;text-align:center;font-size:20px}' +
     '#sys input[type=range]{flex:1}' +
     '#sys .val{width:44px;text-align:right;font-variant-numeric:tabular-nums}' +
-    '#sys button{padding:8px 14px;border-radius:8px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;font-size:14px}' +
+    '#sys button{padding:8px 14px;border-radius:8px;border:1px solid #2a3556;background:#151b2d;color:#e3eaff;cursor:pointer;font-size:14px}' +
     '#sys .btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}';
   document.head.appendChild(el('style', { text: css }));
 
@@ -62,13 +62,7 @@
   var briRow = el('div', { class: 'row', hidden: 'hidden' }, [el('span', { class: 'ic', text: '☀️' }), bri, briVal]);
 
   var status = el('div', { class: 'hint', text: '' });
-  var btns = el('div', { class: 'btns' }, [
-    el('button', { text: 'Khoá màn hình', onclick: function () { TiviNative.call('power', { action: 'lock' }).catch(showErr); } }),
-    el('button', { text: 'Ngủ', onclick: function () { if (window.confirm('Đưa máy vào chế độ ngủ?')) TiviNative.call('power', { action: 'sleep' }).catch(showErr); } }),
-    el('button', { text: 'Khởi động lại', onclick: function () { if (window.confirm('Khởi động lại máy sau 5 giây?')) TiviNative.call('power', { action: 'restart', delay: 5 }).catch(showErr); } }),
-    el('button', { text: 'Tắt máy', onclick: function () { if (window.confirm('Tắt máy sau 5 giây?')) TiviNative.call('power', { action: 'shutdown', delay: 5 }).catch(showErr); } }),
-    el('button', { text: 'Huỷ hẹn tắt/khởi động', onclick: function () { TiviNative.call('power.cancel').then(function () { status.textContent = 'Đã huỷ hẹn giờ'; }).catch(showErr); } })
-  ]);
+  var btns = el('div', { class: 'btns' });
   function showErr(e) { status.textContent = 'Lỗi: ' + (e && e.message ? e.message : e); }
 
   function setMuted(m) { muted = !!m; muteBtn.textContent = muted ? '🔇' : '🔊'; }
@@ -96,7 +90,7 @@
     briT = setTimeout(function () { TiviNative.call('brightness.set', { level: +bri.value }).catch(showErr); }, 150);
   });
 
-  var box = el('div', { id: 'sys' }, [volRow, briRow, btns, status]);
+  var box = el('div', { id: 'sys' }, [volRow, briRow, status]);
   var home = document.querySelector('#p-home .home');
   if (home) home.appendChild(box);
 
