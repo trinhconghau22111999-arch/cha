@@ -17,6 +17,10 @@ Lệnh thêm: `view.show {name: yt|web|tv, url, top}`, `view.hide {pause}`, `vie
 
 Nút **Bàn phím** (⌨) mở bàn phím mini nổi giống app TV Android (gõ tiếng Việt Telex, VN/EN, ⇧, ⌫ giữ để xoá liên tục, ↵). Là cửa sổ riêng luôn nằm trên và không chiếm tiêu điểm, nên chữ vào đúng ô đang chọn trong YouTube, Trình duyệt và Ghi chú (gửi qua DevTools như điện thoại điều khiển). Kéo thanh trên cùng để di chuyển, ✕ để đóng. Ngưng gõ hơn 4 giây hoặc đổi khung thì tính là từ mới. Bàn phím ảo của Windows vẫn gọi được bằng lệnh `keyboard.os`.
 
+## Trình duyệt
+
+Tối đa 5 tab, mỗi tab một khung WebView2 riêng (`wt0`..`wt4`), chuyển tab giữ nguyên trang. Lịch sử (có tiêu đề trang) lưu trong `localStorage` của Tivi. Tải xuống tự lưu vào thư mục Downloads và báo khi xong. Nút 📷 chụp trang đang xem thành ảnh PNG trong Downloads. Lưu mật khẩu và tự điền dùng trình quản lý của WebView2 (không phải kho mật khẩu riêng như Android). Nút nhanh: Dịch (Google Translate), Facebook, Zalo, Telegram. Chưa có: tìm trong trang, phóng to/thu nhỏ.
+
 ## Toàn màn hình
 
 Khi video/trang đang xem toàn màn hình, thanh dưới bị che. Một nút ← nổi ở góc trên trái (`FullscreenBackWindow.cs`, cửa sổ riêng luôn nằm trên như bàn phím mini) để thoát toàn màn hình, giống app Android. Esc vẫn dùng được.

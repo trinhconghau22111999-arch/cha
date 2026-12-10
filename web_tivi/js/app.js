@@ -36,11 +36,11 @@
   }
   var shown = null;                     // khung native đang hiện (remote.js dựa vào đây để chuyển lệnh điện thoại sang khung đó)
   window.NativeViewActive = function () { return shown; };
-  function webTop() { var r = $('p-web').querySelector('.row'); return r ? Math.ceil(r.getBoundingClientRect().bottom) + 2 : 56; }
+  function webTop() { var r = $('p-web').querySelector('.brchrome') || $('p-web').querySelector('.row'); return r ? Math.ceil(r.getBoundingClientRect().bottom) + 2 : 56; }
   function enterPane(id) {
     if (!NATIVE()) return;
     if (id === 'yt') { setView({ name: 'yt', top: 0, url: ytLoaded ? undefined : YT_HOME }); ytLoaded = true; }
-    else if (id === 'web') setView(webLoaded ? { name: 'web', top: webTop() } : null);
+    else if (id === 'web') { var a = brActive(); setView(a ? { name: a.slot, top: webTop() } : null); }
   }
   function show(id) {
     if (cur === 'note' && id !== 'note') post('noteFrame', { tv: 'noteFlush' });
@@ -272,26 +272,140 @@
       el('div', { 'class': 'note', text: 'Link video thì phát ngay trong ứng dụng; từ khoá thì mở trang tìm kiếm YouTube ở tab mới (YouTube không cho nhúng trang tìm kiếm). Muốn tự bỏ qua quảng cáo: cài tiện ích trong thư mục extension (xem README).' }), holder]));
   };
 
-  /* ---------- Trình duyệt ---------- */
-  builders.web = function () {
-    var root = $('p-web'), inp = el('input', { type: 'text', placeholder: 'Nhập địa chỉ trang web...' });
-    var fr = el('iframe', { src: 'about:blank', allow: 'fullscreen; clipboard-write' }), marks = ls('tv_marks', []);
-    webInput = inp;
-    function norm(u) { u = u.trim(); if (!u) return ''; if (/^[a-z]+:\/\//i.test(u)) return u; if (/^[^\s]+\.[^\s]{2,}$/.test(u)) return 'https://' + u; return 'https://www.google.com/search?igu=1&q=' + encodeURIComponent(u); }
-    function go(u) { u = norm(u || inp.value); if (!u) return; inp.value = u; if (NATIVE()) { webLoaded = true; setView({ name: 'web', top: webTop(), url: u }); } else fr.src = u; }
-    function bm() { var d = el('div', { 'class': 'dlg' }, [el('h3', { text: '★ Dấu trang' })]); if (!marks.length) d.appendChild(el('p', { text: 'Chưa có dấu trang.' }));
-      marks.forEach(function (u, i) { d.appendChild(el('div', { 'class': 'row' }, [el('button', { 'class': 'opt', text: u, style: 'margin:0', onclick: function () { closeModal(); go(u); } }), el('button', { 'class': 'fbtn', text: 'Xoá', onclick: function () { marks.splice(i, 1); lsSet('tv_marks', marks); bm(); } })])); }); modal(d); }
-    inp.onkeydown = function (e) { if (e.key === 'Enter') go(); };
-    var rowKids = [
-      el('button', { 'class': 'btn sec', text: 'Đi', onclick: function () { go(); } }), inp,
-      el('button', { 'class': 'btn sec', text: '☆ Lưu', onclick: function () { var u = inp.value.trim(); if (u && marks.indexOf(u) < 0) { marks.push(u); lsSet('tv_marks', marks); toast('Đã lưu dấu trang'); } } }),
-      el('button', { 'class': 'btn sec', text: '★ Dấu trang', onclick: bm })];
-    var kids = [el('div', { 'class': 'row' }, rowKids)];
-    if (!NATIVE()) {      // bản web: khung nhúng, nhiều trang không cho nhúng nên cần nút mở tab mới. Tivi.exe: WebView2 riêng, mở được mọi trang.
-      rowKids.push(el('button', { 'class': 'btn', text: 'Tab mới ↗', onclick: function () { var u = norm(inp.value); if (u) window.open(u, '_blank', 'noopener'); } }));
-      kids.push(el('div', { 'class': 'note', text: 'Nhiều trang (Google, Facebook, Zalo...) không cho nhúng vào khung: dùng "Tab mới".' }), fr);
+  /* ---------- Trình duyệt: nhiều tab (mỗi tab một khung WebView2 riêng), lịch sử, tải xuống, chụp màn hình, nút nhanh ---------- */
+  var BR_MAX = 5, brTabs = [], brCur = -1, brHist = ls('tv_hist', []), brDl = [], brInp = null, brTabBar = null, brFrame = null;
+  function norm(u) { u = u.trim(); if (!u) return ''; if (/^[a-z]+:\/\//i.test(u)) return u; if (/^[^\s]+\.[^\s]{2,}$/.test(u)) return 'https://' + u; return 'https://www.google.com/search?igu=1&q=' + encodeURIComponent(u); }
+  function brActive() { return brCur >= 0 && brTabs[brCur] ? brTabs[brCur] : null; }
+  function brTabIndex(slot) { for (var i = 0; i < brTabs.length; i++) if (brTabs[i].slot === slot) return i; return -1; }
+  function brFreeSlot() { for (var i = 0; i < BR_MAX; i++) if (brTabIndex('wt' + i) < 0) return 'wt' + i; return null; }
+  function brActivate(i, navUrl) {
+    var t = brTabs[i]; if (!t) return;
+    brCur = i;
+    var w = { name: t.slot, top: webTop() };
+    if (navUrl) { t.url = navUrl; t.loaded = true; w.url = navUrl; }
+    else if (!t.loaded && t.url) { t.loaded = true; w.url = t.url; }
+    if (brInp) brInp.value = t.url || '';
+    setView(w);
+    brRenderTabs();
+  }
+  function brNew(url) {
+    var s = brFreeSlot();
+    if (!s) { toast('Tối đa ' + BR_MAX + ' tab, hãy đóng bớt'); return; }
+    brTabs.push({ slot: s, url: '', title: 'Tab mới', loaded: false });
+    brActivate(brTabs.length - 1, url || null);
+  }
+  function brClose(i) {
+    var t = brTabs[i]; if (!t) return;
+    TiviNative.call('view.stop', { name: t.slot }).catch(noop);
+    var wasCur = brCur === i;
+    brTabs.splice(i, 1);
+    if (!brTabs.length) { brCur = -1; if (brInp) brInp.value = ''; brRenderTabs(); setView(null); return; }
+    if (wasCur) brActivate(Math.min(i, brTabs.length - 1));
+    else { if (brCur > i) brCur--; brRenderTabs(); }
+  }
+  function brGo(u) {
+    u = norm(u || (brInp ? brInp.value : ''));
+    if (!u) return;
+    if (brInp) brInp.value = u;
+    if (!NATIVE()) { if (brFrame) brFrame.src = u; return; }
+    if (brActive()) brActivate(brCur, u); else brNew(u);
+  }
+  function brRenderTabs() {
+    if (!brTabBar) return;
+    brTabBar.innerHTML = '';
+    brTabs.forEach(function (t, i) {
+      var label = t.title || t.url || 'Tab mới';
+      if (label.length > 22) label = label.slice(0, 21) + '…';
+      brTabBar.appendChild(el('div', { 'class': 'brtab' + (i === brCur ? ' on' : '') }, [
+        el('button', { 'class': 'brtab-t', text: label, title: t.url || '', onclick: function () { if (i !== brCur) brActivate(i); } }),
+        el('button', { 'class': 'brtab-x', text: '×', 'aria-label': 'Đóng tab', onclick: function () { brClose(i); } })
+      ]));
+    });
+    if (brTabs.length < BR_MAX) brTabBar.appendChild(el('button', { 'class': 'brtab-add', text: '＋', title: 'Tab mới', 'aria-label': 'Tab mới', onclick: function () { brNew(null); } }));
+  }
+  function brOnUrl(slot, url) {
+    var i = brTabIndex(slot);
+    if (i < 0 || !url || url === 'about:blank') return;
+    var t = brTabs[i]; t.url = url; t.loaded = true;
+    if (i === brCur && brInp && document.activeElement !== brInp) brInp.value = url;
+    brHistAdd(url, null);
+    brRenderTabs();
+  }
+  function brOnTitle(slot, title) {
+    var i = brTabIndex(slot);
+    if (i < 0) return;
+    var t = brTabs[i];
+    if (title) t.title = title;
+    if (t.url && t.url !== 'about:blank') brHistAdd(t.url, title);
+    brRenderTabs();
+  }
+  function brHistAdd(url, title) {
+    if (brHist.length && brHist[0].url === url) { if (title) brHist[0].title = title; }
+    else { brHist.unshift({ url: url, title: title || url, t: Date.now() }); if (brHist.length > 300) brHist.length = 300; }
+    lsSet('tv_hist', brHist);
+  }
+  function brDownload(m) {
+    if (m.state === 'start') { brDl.unshift({ name: m.name, state: 'Đang tải...' }); toast('⬇ Đang tải: ' + m.name); }
+    else {
+      var d = brDl.filter(function (x) { return x.name === m.name && x.state === 'Đang tải...'; })[0];
+      if (d) d.state = m.state === 'done' ? 'Đã lưu vào Downloads' : 'Tải lỗi';
+      if (m.state === 'done') toast('✓ Đã tải xong: ' + m.name);
+      else toast('Tải lỗi: ' + m.name);
     }
-    root.appendChild(el('div', { 'class': 'frame' }, kids));
+    if (brDl.length > 50) brDl.length = 50;
+  }
+  function brShot() {
+    var a = brActive();
+    if (!a) { toast('Chưa có trang để chụp'); return; }
+    toast('📷 Đang chụp...');
+    TiviNative.call('view.shot', { name: a.slot }).catch(function (e) { toast('Lỗi: ' + (e && e.message ? e.message : e)); });
+  }
+  function brHistDialog() {
+    var d = el('div', { 'class': 'dlg' }, [el('h3', { text: '↶ Lịch sử' })]);
+    if (!brHist.length) d.appendChild(el('p', { text: 'Chưa có lịch sử.' }));
+    brHist.slice(0, 60).forEach(function (h) {
+      d.appendChild(el('button', { 'class': 'opt', text: (h.title || h.url).slice(0, 90), style: 'margin:0', onclick: function () { closeModal(); brGo(h.url); } }));
+    });
+    if (brHist.length) d.appendChild(el('button', { 'class': 'opt red', text: 'Xoá toàn bộ lịch sử', onclick: function () { brHist = []; lsSet('tv_hist', brHist); closeModal(); toast('Đã xoá lịch sử'); } }));
+    d.appendChild(el('button', { 'class': 'opt', text: 'Đóng', onclick: closeModal }));
+    modal(d);
+  }
+  function brDlDialog() {
+    var d = el('div', { 'class': 'dlg' }, [el('h3', { text: '⬇ Tải xuống' })]);
+    if (!brDl.length) d.appendChild(el('p', { text: 'Chưa có tệp tải xuống nào trong phiên này.' }));
+    brDl.forEach(function (x) { d.appendChild(el('p', { text: x.name + ' — ' + x.state })); });
+    d.appendChild(el('p', { 'class': 'note', text: 'Tệp lưu vào thư mục Downloads của người dùng Windows.' }));
+    d.appendChild(el('button', { 'class': 'opt', text: 'Đóng', onclick: closeModal }));
+    modal(d);
+  }
+
+  builders.web = function () {
+    var root = $('p-web'), marks = ls('tv_marks', []);
+    brInp = el('input', { type: 'text', placeholder: 'Nhập địa chỉ trang web...' });
+    brInp.onkeydown = function (e) { if (e.key === 'Enter') brGo(); };
+    brTabBar = el('div', { 'class': 'brtabs' });
+    brFrame = el('iframe', { src: 'about:blank', allow: 'fullscreen; clipboard-write' });
+    function bm() { var d = el('div', { 'class': 'dlg' }, [el('h3', { text: '★ Dấu trang' })]); if (!marks.length) d.appendChild(el('p', { text: 'Chưa có dấu trang.' }));
+      marks.forEach(function (u, i) { d.appendChild(el('div', { 'class': 'row' }, [el('button', { 'class': 'opt', text: u, style: 'margin:0', onclick: function () { closeModal(); brGo(u); } }), el('button', { 'class': 'fbtn', text: 'Xoá', onclick: function () { marks.splice(i, 1); lsSet('tv_marks', marks); bm(); } })])); }); modal(d); }
+    var addr = el('div', { 'class': 'row' }, [
+      el('button', { 'class': 'btn sec', text: 'Đi', onclick: function () { brGo(); } }), brInp,
+      el('button', { 'class': 'btn sec', text: '☆ Lưu', onclick: function () { var u = brInp.value.trim(); if (u && marks.indexOf(u) < 0) { marks.push(u); lsSet('tv_marks', marks); toast('Đã lưu dấu trang'); } } }),
+      el('button', { 'class': 'btn sec', text: '★ Dấu trang', onclick: bm })]);
+    if (NATIVE()) {
+      var quick = el('div', { 'class': 'brquick' }, [
+        el('button', { text: '↶ Lịch sử', onclick: brHistDialog }),
+        el('button', { text: '⬇ Tải xuống', onclick: brDlDialog }),
+        el('button', { text: '🌍 Dịch', onclick: function () { var a = brActive(); if (a && a.url) brGo('https://translate.google.com/translate?sl=auto&tl=vi&u=' + encodeURIComponent(a.url)); } }),
+        el('button', { text: '📷 Chụp', onclick: brShot }),
+        el('button', { text: 'Facebook', onclick: function () { brGo('https://m.facebook.com'); } }),
+        el('button', { text: 'Zalo', onclick: function () { brGo('https://chat.zalo.me'); } }),
+        el('button', { text: 'Telegram', onclick: function () { brGo('https://web.telegram.org/k/'); } })]);
+      root.appendChild(el('div', { 'class': 'frame' }, [el('div', { 'class': 'brchrome' }, [brTabBar, addr, quick])]));
+    } else {      // bản web: khung nhúng, nhiều trang không cho nhúng nên cần nút mở tab mới. Tivi.exe: WebView2 riêng, mở được mọi trang.
+      addr.appendChild(el('button', { 'class': 'btn', text: 'Tab mới ↗', onclick: function () { var u = norm(brInp.value); if (u) window.open(u, '_blank', 'noopener'); } }));
+      root.appendChild(el('div', { 'class': 'frame' }, [addr, el('div', { 'class': 'note', text: 'Nhiều trang (Google, Facebook, Zalo...) không cho nhúng vào khung: dùng "Tab mới".' }), brFrame]));
+    }
+    brRenderTabs();
   };
 
   /* ---------- lưu tệp: IndexedDB ---------- */
@@ -396,7 +510,7 @@
       if (cur === 'tv' && tvBackFn && tvBackFn(false)) return;      // TV: lùi từng bước, cuối cùng về Home
       function out() { if (cur === 'note') { post('noteFrame', { tv: 'noteShowList' }); } if (cur !== 'home') show('home'); }
       if (NATIVE() && (cur === 'yt' || cur === 'web')) {            // trang thật trong WebView2: lùi trong lịch sử trước, hết thì về Home
-        TiviNative.call('view.back', { name: cur }).then(function (r) { if (!r || !r.went) out(); }).catch(out); return;
+        TiviNative.call('view.back', { name: brActive() ? brActive().slot : cur }).then(function (r) { if (!r || !r.went) out(); }).catch(out); return;
       }
       out();
     },
@@ -405,7 +519,10 @@
 
   /* ---------- sự kiện từ khung WebView2 riêng ---------- */
   if (window.TiviNative && TiviNative.onEvent) TiviNative.onEvent(function (m) {
-    if (m.event === 'viewurl' && m.name === 'web' && webInput && m.url && m.url !== 'about:blank') webInput.value = m.url;
+    if (m.event === 'viewurl' && /^wt[0-4]$/.test(m.name)) brOnUrl(m.name, m.url);
+    else if (m.event === 'viewtitle' && /^wt[0-4]$/.test(m.name)) brOnTitle(m.name, m.title);
+    else if (m.event === 'download') brDownload(m);
+    else if (m.event === 'shot') toast(m.error ? 'Chụp lỗi: ' + m.error : '📷 Đã lưu ảnh: ' + m.name);
     else if (m.event === 'viewerror') toast('Lỗi khung ' + m.name + ': ' + m.message);
     else if (m.event === 'update') toast(m.text);
   });

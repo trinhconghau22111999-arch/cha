@@ -85,7 +85,8 @@ namespace NativeTivi
 
         // ===== Các khung WebView2 riêng (như WebView của app TV Android): YouTube, Trình duyệt, TV =====
         // Nằm đè lên vùng nội dung, chừa 40px dưới cho thanh nút (HTML) và `top` px trên (thanh địa chỉ của Trình duyệt).
-        private static readonly string[] ViewNames = { "yt", "web", "tv" };
+        // wt0..wt4: các tab của Trình duyệt, mỗi tab một khung WebView2 riêng
+        private static readonly string[] ViewNames = { "yt", "web", "tv", "wt0", "wt1", "wt2", "wt3", "wt4" };
         private static readonly string[] AdHosts =
         {
             "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google.com",
@@ -136,6 +137,63 @@ namespace NativeTivi
             return new { started = true };
         }
 
+        // ===== Trình duyệt: tải xuống và chụp màn hình (lưu vào thư mục Downloads của người dùng) =====
+        private static string DownloadsDir()
+        {
+            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+
+        private static string UniquePath(string dir, string name)
+        {
+            string p = Path.Combine(dir, name);
+            string stem = Path.GetFileNameWithoutExtension(name), ext = Path.GetExtension(name);
+            for (int i = 1; File.Exists(p) && i < 1000; i++) p = Path.Combine(dir, stem + " (" + i + ")" + ext);
+            return p;
+        }
+
+        private void OnDownload(CoreWebView2DownloadStartingEventArgs e)
+        {
+            string name = Path.GetFileName(e.ResultFilePath);
+            if (string.IsNullOrEmpty(name)) name = "tep-tai-xuong";
+            string file = UniquePath(DownloadsDir(), name);
+            e.ResultFilePath = file;
+            e.Handled = true;                     // lưu thẳng vào Downloads, không hiện hộp thoại của WebView2
+            string shown = Path.GetFileName(file);
+            CoreWebView2DownloadOperation op = e.DownloadOperation;
+            PostEvent(new { @event = "download", state = "start", name = shown });
+            op.StateChanged += (s, a) =>
+            {
+                if (op.State == CoreWebView2DownloadState.Completed) PostEvent(new { @event = "download", state = "done", name = shown });
+                else if (op.State == CoreWebView2DownloadState.Interrupted) PostEvent(new { @event = "download", state = "error", name = shown });
+            };
+        }
+
+        private object StartShot(string name)
+        {
+            if (!_views.TryGetValue(name, out WebView2 wv) || wv.CoreWebView2 == null)
+                throw new InvalidOperationException("Chưa có trang để chụp");
+            _ = SaveShotAsync(wv.CoreWebView2);
+            return new { started = true };
+        }
+
+        private async Task SaveShotAsync(CoreWebView2 core)
+        {
+            try
+            {
+                string file = UniquePath(DownloadsDir(), "Tivi_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".png");
+                using var ms = new MemoryStream();
+                await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, ms);
+                File.WriteAllBytes(file, ms.ToArray());
+                PostEvent(new { @event = "shot", name = Path.GetFileName(file) });
+            }
+            catch (Exception ex)
+            {
+                PostEvent(new { @event = "shot", error = ex.Message });
+            }
+        }
+
         private void PostEvent(object o)
         {
             try { Web.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(o)); } catch { }
@@ -177,6 +235,8 @@ namespace NativeTivi
                         }
                         return new { went };
                     }
+                case "view.shot":
+                    return StartShot(name);
                 case "view.remote":
                     RemoteToView(args);
                     return new { };
@@ -276,6 +336,10 @@ namespace NativeTivi
                 if (IsWebUrl(e.Uri)) core.Navigate(e.Uri);
             };
             core.ContainsFullScreenElementChanged += (s, e) => SetFullscreen(core.ContainsFullScreenElement, wv);
+            core.Settings.IsPasswordAutosaveEnabled = true;      // lưu mật khẩu bằng hộp hỏi của WebView2 và tự điền
+            core.Settings.IsGeneralAutofillEnabled = true;
+            core.DocumentTitleChanged += (s, e) => PostEvent(new { @event = "viewtitle", name, title = core.DocumentTitle });
+            core.DownloadStarting += (s, e) => OnDownload(e);
             core.SourceChanged += (s, e) => PostEvent(new { @event = "viewurl", name, url = core.Source });
             string cur = ReadInject("cursor.js");
             if (cur.Length > 0) await core.AddScriptToExecuteOnDocumentCreatedAsync(cur);
