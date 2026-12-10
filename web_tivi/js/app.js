@@ -46,7 +46,7 @@
     if (cur === 'note' && id !== 'note') post('noteFrame', { tv: 'noteFlush' });
     if (cur === 'tv' && id !== 'tv' && tvBackFn) tvBackFn(true);       // rời TV: dừng kênh, về Chọn Kênh
     if (NATIVE() && cur !== id) { want = null; syncView(true); }       // rời mục có khung native: tạm dừng video
-    cur = id; closeMenu();
+    cur = id; closeMenu(); if (id !== 'files') hlFile = null;
     PANES.forEach(function (p) { $('p-' + p[0]).classList.toggle('on', p[0] === id); });
     Object.keys(btns).forEach(function (k) { btns[k].classList.toggle('on', k === id); });
     if (!built[id]) { built[id] = true; if (builders[id]) builders[id](); }
@@ -339,6 +339,7 @@
     modal(d);
   }
   var inTrash = false;
+  var hlFile = null;     // id tệp vừa nhận: màn Tệp tô sáng + cuộn tới (giống app TV Android chọn sẵn tệp)
   function renderFiles() {
     var root = $('p-files');
     sweep().then(allFiles).then(function (fs) {
@@ -358,11 +359,12 @@
       if (!live.length) root.appendChild(el('div', { 'class': 'empty', text: 'Chưa có tệp nào. Gửi tệp từ điện thoại bằng mã 221199 (mục Truyền tệp).' }));
       live.forEach(function (f) { root.appendChild(row(f, [el('button', { 'class': 'fbtn', text: 'Tải về', onclick: function () { var u = URL.createObjectURL(f.blob), a = el('a', { href: u, download: f.name }); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 30000); } }),
         el('button', { 'class': 'fbtn red', text: 'Xoá', onclick: function () { f.trashedAt = Date.now(); putFile(f).then(renderFiles); } })], fmtSize((f.blob && f.blob.size) || 0) + ' · ' + fmtTime(f.time) + ' · ' + remain(f))); });
+      if (hlFile) { var hl = root.querySelector('.frow.hl'); if (hl && hl.scrollIntoView) hl.scrollIntoView({ block: 'center' }); }
     }).catch(function () { root.innerHTML = ''; root.appendChild(el('div', { 'class': 'empty', text: 'Trình duyệt không cho lưu tệp (chế độ riêng tư?).' })); });
   }
   function row(f, btns, sub) {
     var left = /^image\//.test(f.mime) ? (function () { var i = el('img'); i.src = URL.createObjectURL(f.blob); i.onload = function () { URL.revokeObjectURL(i.src); }; return i; })() : el('span', { text: '📄', style: 'font-size:30px;width:44px;text-align:center' });
-    return el('div', { 'class': 'frow' }, [left, el('div', { 'class': 'nm', onclick: function () { openFile(f); } }, [el('div', { text: f.name }), el('small', { text: sub })])].concat(btns));
+    return el('div', { 'class': 'frow' + (hlFile && f.id === hlFile ? ' hl' : '') }, [left, el('div', { 'class': 'nm', onclick: function () { openFile(f); } }, [el('div', { text: f.name }), el('small', { text: sub })])].concat(btns));
   }
 
   /* ---------- thư từ các khung con ---------- */
@@ -373,7 +375,13 @@
       for (var i = 0; i < fs.length; i++) if (fs[i].contentWindow === e.source) { var r = fs[i].getBoundingClientRect(); e.source.postMessage({ tvAd: 'offset', left: r.left, top: r.top }, '*'); break; }
     } else if (m.tv === 'remote') { if (window.Remote) window.Remote.handle(m.json); }
     else if (m.tv === 'file' && m.blob) {
-      putFile({ id: m.id, name: m.name, mime: m.mime || 'application/octet-stream', blob: m.blob, time: Date.now(), trashedAt: 0 }).then(function () { toast('📥 Đã nhận: ' + m.name); if (cur === 'files') renderFiles(); });
+      putFile({ id: m.id, name: m.name, mime: m.mime || 'application/octet-stream', blob: m.blob, time: Date.now(), trashedAt: 0 }).then(function () {
+        toast('📥 Đã nhận: ' + m.name);
+        // Như Android: tự mở màn Tệp và chọn sẵn tệp vừa nhận (kể cả đang xem toàn màn hình hay Tivi đang ở nền)
+        hlFile = m.id; inTrash = false; closeModal();
+        if (NATIVE()) TiviNative.call('window.front', {}).catch(noop);
+        if (cur === 'files') renderFiles(); else show('files');
+      });
     } else if (m.tv === 'toast') toast(m.msg);
     else if (m.tv === 'goHome') show('home');
     else if (m.tv === 'showTransfer') show('xfer');

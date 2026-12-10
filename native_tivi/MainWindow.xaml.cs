@@ -69,6 +69,7 @@ namespace NativeTivi
                 result = cmd != null && cmd.StartsWith("view.", StringComparison.Ordinal)
                     ? HandleView(cmd, args)
                     : cmd == "keyboard" ? ToggleKeyboard()
+                    : cmd == "window.front" ? BringToFront()
                     : NativeBridge.Handle(cmd, args);
             }
             catch (Exception ex)
@@ -171,6 +172,17 @@ namespace NativeTivi
                 default:
                     throw new ArgumentException("Lệnh không hỗ trợ: " + cmd);
             }
+        }
+
+        // Đưa cửa sổ Tivi lên trước (nhận tệp từ điện thoại khi đang ở nền)
+        private object BringToFront()
+        {
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Maximized;
+            Show();
+            Activate();
+            Topmost = true; Topmost = false;     // mẹo để Windows cho nổi lên trên các cửa sổ khác
+            Focus();
+            return new { };
         }
 
         // ===== Bàn phím mini Telex (nổi, không chiếm tiêu điểm): gõ vào khung đang hiện, hoặc giao diện chính (Ghi chú...) =====
