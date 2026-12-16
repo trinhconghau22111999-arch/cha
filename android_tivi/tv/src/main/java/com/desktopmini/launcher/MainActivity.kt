@@ -1859,6 +1859,7 @@ class MainActivity : Activity(), FullscreenHost {
 
     // Điện thoại gửi {del, ins}: xoá `del` ký tự trước con trỏ rồi chèn `ins` vào ô nhập đang chọn của TV/YouTube.
     private fun applyTextEdit(delRaw: Int, ins: String) {
+        if (mode == 5 && browser?.applyFindText(delRaw, ins) == true) return      // ô "Tìm trong trang" đang được chọn: nhận chữ/mã quét
         val wv: WebView = (if (mode == 1) tv?.activeWeb else if (mode == 2) yt?.web else if (mode == 4) aikara?.web else if (mode == 5) browser?.currentWebView else if (mode == 6) notes?.web else null) ?: return
         val del = delRaw.coerceIn(0, 1000000)
         if (del == 0 && ins.isEmpty()) return

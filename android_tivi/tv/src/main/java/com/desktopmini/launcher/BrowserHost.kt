@@ -1348,6 +1348,31 @@ class BrowserHost(private val act: Activity, private val onClose: () -> Unit) : 
         hideKeyboard()
     }
 
+    /**
+     * Chữ từ điện thoại / máy quét (app truyentep trong in_code gửi "<mã>\n") đi vào ô "Tìm trong trang" khi ô đang được chọn.
+     * Mã quét (có xuống dòng) thay luôn chữ cũ trong ô và tìm ngay, không Enter thêm (Enter sẽ nhảy qua kết quả thứ 2).
+     * Trả false nếu khung tìm không mở / không được chọn -> chữ đi vào trang web như cũ.
+     */
+    fun applyFindText(delRaw: Int, insRaw: String): Boolean {
+        val et = findEdit ?: return false
+        if (!et.hasFocus()) return false
+        val t = et.text ?: return false
+        val ins = insRaw.replace("\r\n", "\n").replace('\r', '\n')
+        if (delRaw == 0 && ins.indexOf('\n') >= 0) {
+            val code = ins.split("\n").firstOrNull { it.isNotBlank() }?.trim() ?: return true
+            t.replace(0, t.length, code)
+            et.setSelection(t.length)
+            return true
+        }
+        var a = et.selectionStart; var b = et.selectionEnd
+        if (a < 0 || b < 0) { a = t.length; b = t.length }
+        val s0 = minOf(a, b); val e0 = maxOf(a, b)
+        val from = if (s0 != e0) s0 else (s0 - delRaw.coerceAtLeast(0)).coerceAtLeast(0)
+        t.replace(from, e0, ins.replace("\n", ""))
+        et.setSelection((from + ins.replace("\n", "").length).coerceAtMost(t.length))
+        return true
+    }
+
     private fun showFind() {
         findEdit?.let { it.requestFocus(); return }
         val et = EditText(this).apply {
