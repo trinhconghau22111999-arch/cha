@@ -1368,11 +1368,7 @@ class MainActivity : Activity(), FullscreenHost {
             Intent(android.provider.Settings.ACTION_SETTINGS),
             Intent("android.settings.SETTINGS"))
         for (i in tries) {
-            try {
-                startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                RemoteAccessibilityService.instance?.armSettingsSearch()     // nút 🔍 Tìm nổi trên trang Cài đặt (như Ctrl+F)
-                return
-            } catch (e: Exception) { }
+            try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return } catch (e: Exception) { }
         }
         Toast.makeText(this, "Không mở được Cài đặt của TV", Toast.LENGTH_LONG).show()
     }
@@ -1974,7 +1970,7 @@ class MainActivity : Activity(), FullscreenHost {
     override fun onStart() { super.onStart(); RemoteHub.host?.attach(hidden) }
     override fun onStop() { super.onStop(); RemoteHub.host?.detach() }
 
-    override fun onResume() { super.onResume(); resumed = true; RemoteHub.appVisible = true; RemoteAccessibilityService.instance?.let { it.hideCursor(); it.disarmSettingsSearch() }; attachUiOverlay(); if (accPendingHome) { accPendingHome = false; ui.postDelayed({ maybeAskDefaultHome() }, 500) }; hideSystemBars(); refreshStatus(); if (mode == 1) tv?.onResume() else if (mode == 2) yt?.onResume() else if (mode == 3) files?.onResume() else if (mode == 4) aikara?.onResume(); consumePendingFile(); if (pendingAppRefresh) { pendingAppRefresh = false; if (menuOpen()) showAppMenu() } }
+    override fun onResume() { super.onResume(); resumed = true; RemoteHub.appVisible = true; RemoteAccessibilityService.instance?.hideCursor(); attachUiOverlay(); if (accPendingHome) { accPendingHome = false; ui.postDelayed({ maybeAskDefaultHome() }, 500) }; hideSystemBars(); refreshStatus(); if (mode == 1) tv?.onResume() else if (mode == 2) yt?.onResume() else if (mode == 3) files?.onResume() else if (mode == 4) aikara?.onResume(); consumePendingFile(); if (pendingAppRefresh) { pendingAppRefresh = false; if (menuOpen()) showAppMenu() } }
     override fun onPause() { super.onPause(); resumed = false; RemoteHub.appVisible = false; detachUiOverlay(); tv?.onPause(); yt?.onPause(); files?.onPause(); aikara?.onPause(); browser?.onPause(); notes?.onPause() }
 
     override fun onDestroy() {

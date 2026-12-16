@@ -114,25 +114,15 @@ class RemoteAccessibilityService : AccessibilityService() {
         uiBox = null; uiLp = null
     }
 
-    /** Nút/thanh "Tìm" trong trang Cài đặt hệ thống (xem SettingsSearch). */
-    private var settingsSearch: SettingsSearch? = null
-    private fun search(): SettingsSearch = settingsSearch ?: SettingsSearch(this).also { settingsSearch = it }
-    /** App TV mở Cài đặt hệ thống: bật nút tìm kiếm nổi (Android 5.1+). */
-    fun armSettingsSearch() { if (Build.VERSION.SDK_INT >= 22) ui.post { search().arm() } }
-    /** App TV quay lại phía trước: gỡ nút/thanh tìm kiếm. */
-    fun disarmSettingsSearch() { ui.post { settingsSearch?.disarm() } }
-
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event != null && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) settingsSearch?.onWindow(event.packageName?.toString())
-    }
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) { }
     override fun onInterrupt() { }
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
-        uiLost(); removeCursor(); settingsSearch?.disarm(); instance = null
+        uiLost(); removeCursor(); instance = null
         return super.onUnbind(intent)
     }
 
-    override fun onDestroy() { uiLost(); removeCursor(); settingsSearch?.disarm(); instance = null; super.onDestroy() }
+    override fun onDestroy() { uiLost(); removeCursor(); instance = null; super.onDestroy() }
 
     private fun uiLost() {
         if (uiBox == null) return
@@ -222,8 +212,8 @@ class RemoteAccessibilityService : AccessibilityService() {
                     else key(o.optString("key"), dm)
                 }
                 "mouse" -> if (!o.optBoolean("on", true)) hideCursor()
-                "text" -> if (settingsSearch?.typeText(o.optInt("del").coerceAtLeast(0), o.optString("ins")) != true) typeText(o.optInt("del").coerceAtLeast(0), o.optString("ins"))
-                "enter" -> if (settingsSearch?.enter() != true) pressEnter()
+                "text" -> typeText(o.optInt("del").coerceAtLeast(0), o.optString("ins"))
+                "enter" -> pressEnter()
             }
         }
     }

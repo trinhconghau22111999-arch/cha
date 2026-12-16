@@ -326,6 +326,7 @@ class BrowserHost(private val act: Activity, private val onClose: () -> Unit) : 
             snipView != null -> cancelSnip()
             customView != null -> hideCustomView()
             menuScrim != null -> closeMenu()
+            findBox != null -> closeFind()
             dlScrim.visibility == View.VISIBLE -> closeDownloads()
             drawerScrim.visibility == View.VISIBLE -> closeDrawer()
             splitService != null && splitTab?.webView?.hasFocus() == true &&
@@ -1301,6 +1302,7 @@ class BrowserHost(private val act: Activity, private val onClose: () -> Unit) : 
         val items = listOf<Triple<String, Boolean?, () -> Unit>>(
             Triple("Chế độ ẩn danh", incognitoOn, { toggleIncognito() }),
             Triple("Lịch sử", null, { showList("Lịch sử", "history", true) }),
+            Triple("Tìm trong trang", null, { showFind() }),
             Triple("Chặn quảng cáo YouTube (tự bấm Bỏ qua)", adSkipOn, { toggleAdSkip() }),
             Triple("Mở link bằng 1 chạm", oneTapOn, { toggleOneTap() })
         )
@@ -1333,6 +1335,72 @@ class BrowserHost(private val act: Activity, private val onClose: () -> Unit) : 
         scrim.addView(panel, lp)
         rootFrame.addView(scrim, FrameLayout.LayoutParams(MATCH, MATCH))
         menuScrim = scrim
+    }
+
+    // Tìm trong trang (như Ctrl+F): khung nhỏ có ô nhập, chỉ có dấu ✕ bên phải ngoài khung. Gõ/dán chữ hoặc số -> tô vàng mọi chỗ khớp, Enter = chỗ kế tiếp.
+    private var findBox: LinearLayout? = null
+    private var findEdit: EditText? = null
+
+    private fun closeFind() {
+        findBox?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        findBox = null; findEdit = null
+        try { active?.webView?.clearMatches() } catch (e: Exception) { }
+        hideKeyboard()
+    }
+
+    private fun showFind() {
+        findEdit?.let { it.requestFocus(); return }
+        val et = EditText(this).apply {
+            setSingleLine(true)
+            textSize = 15f
+            setTextColor(0xFF1E1633.toInt())
+            setHintTextColor(0xFF8A80A6.toInt())
+            hint = "Dán chữ / số cần tìm"
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.WHITE); setStroke(dp(2), 0xFF8A80A6.toInt()); cornerRadius = dp(4).toFloat()
+            }
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            inputType = InputType.TYPE_CLASS_TEXT
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { }
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { }
+                override fun afterTextChanged(s: android.text.Editable?) {
+                    val wv = active?.webView ?: return
+                    val q = s?.toString() ?: ""
+                    if (q.isEmpty()) wv.clearMatches() else wv.findAllAsync(q)
+                }
+            })
+            setOnEditorActionListener { _, actionId, ev ->
+                if (actionId == EditorInfo.IME_ACTION_SEARCH ||
+                    (ev != null && ev.keyCode == KeyEvent.KEYCODE_ENTER && ev.action == KeyEvent.ACTION_DOWN)) {
+                    if (text.isNotEmpty()) active?.webView?.findNext(true)
+                    true
+                } else false
+            }
+        }
+        val x = TextView(this).apply {
+            text = "✕"; textSize = 22f; setTextColor(0xFF1E1633.toInt()); gravity = Gravity.CENTER
+            isFocusable = true; isClickable = true
+            setOnClickListener { closeFind() }
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            if (Build.VERSION.SDK_INT >= 21) elevation = dp(8).toFloat()
+            addView(et, LinearLayout.LayoutParams(dp(240), dp(44)))
+            addView(x, LinearLayout.LayoutParams(dp(44), dp(44)))
+        }
+        val a = IntArray(2); val r = IntArray(2)
+        urlBar.getLocationOnScreen(a); rootFrame.getLocationOnScreen(r)
+        val lp = FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END).apply {
+            topMargin = (a[1] - r[1]) + urlBar.height + dp(6)
+            rightMargin = dp(12)
+        }
+        rootFrame.addView(box, lp)
+        findBox = box; findEdit = et
+        et.requestFocus()
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        et.post { imm.showSoftInput(et, InputMethodManager.SHOW_IMPLICIT) }
     }
 
     // Chế độ ẩn danh: không ghi lịch sử trang đã mở (kể cả trang tìm kiếm). Chỉ có hiệu lực trong phiên này.
