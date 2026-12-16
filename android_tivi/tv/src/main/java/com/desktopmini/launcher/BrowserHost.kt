@@ -1351,11 +1351,14 @@ class BrowserHost(private val act: Activity, private val onClose: () -> Unit) : 
     /**
      * Chữ từ điện thoại / máy quét (app truyentep trong in_code gửi "<mã>\n") đi vào ô "Tìm trong trang" khi ô đang được chọn.
      * Mã quét (có xuống dòng) thay luôn chữ cũ trong ô và tìm ngay, không Enter thêm (Enter sẽ nhảy qua kết quả thứ 2).
-     * Trả false nếu khung tìm không mở / không được chọn -> chữ đi vào trang web như cũ.
+     * Trả false nếu khung tìm không mở -> chữ đi vào trang web như cũ.
      */
     fun applyFindText(delRaw: Int, insRaw: String): Boolean {
         val et = findEdit ?: return false
-        if (!et.hasFocus()) return false
+        if (findBox?.parent == null) return false
+        // Khung tìm đang mở thì mã quét luôn vào ô này, kể cả khi ô vừa bị mất focus (trang web tải xong giành focus,
+        // chạm vào trang...). Muốn gõ vào trang thì bấm ✕ đóng khung tìm.
+        if (!et.hasFocus()) et.requestFocus()
         val t = et.text ?: return false
         val ins = insRaw.replace("\r\n", "\n").replace('\r', '\n')
         if (delRaw == 0 && ins.indexOf('\n') >= 0) {
