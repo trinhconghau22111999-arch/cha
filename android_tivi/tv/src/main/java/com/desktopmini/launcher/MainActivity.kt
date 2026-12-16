@@ -1862,13 +1862,33 @@ class MainActivity : Activity(), FullscreenHost {
         val wv: WebView = (if (mode == 1) tv?.activeWeb else if (mode == 2) yt?.web else if (mode == 4) aikara?.web else if (mode == 5) browser?.currentWebView else if (mode == 6) notes?.web else null) ?: return
         val del = delRaw.coerceIn(0, 1000000)
         if (del == 0 && ins.isEmpty()) return
-        if (ins == "\n" && del == 0) {
-            wv.requestFocus()
-            wv.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
-            wv.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+        // Tin có ký tự xuống dòng (vd. app quét gửi "<mã>\n"): chèn phần chữ rồi bắn phím Enter thật cho từng "\n",
+        // vì TEXT_EDIT_FN chỉ chèn ký tự, ô <input> một dòng sẽ bỏ "\n" nên không Enter/tìm kiếm được.
+        if (del == 0 && ins.indexOf('\n') >= 0) {
+            val parts = ins.replace("\r\n", "\n").replace('\r', '\n').split("\n")
+            runTextAndEnter(wv, parts, 0)
             return
         }
         wv.evaluateJavascript("(" + TEXT_EDIT_FN + ")(" + del + "," + JSONObject.quote(ins) + ");", null)
+    }
+
+    private fun pressEnter(wv: WebView) {
+        wv.requestFocus()
+        wv.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+        wv.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+    }
+
+    /** Chèn lần lượt parts[i] rồi Enter (nếu không phải đoạn cuối). Chờ JS chèn xong (callback) mới Enter để đúng thứ tự. */
+    private fun runTextAndEnter(wv: WebView, parts: List<String>, i: Int) {
+        if (i >= parts.size) return
+        val next = {
+            if (i < parts.size - 1) pressEnter(wv)
+            ui.postDelayed({ runTextAndEnter(wv, parts, i + 1) }, 30)
+            Unit
+        }
+        val p = parts[i]
+        if (p.isEmpty()) next()
+        else wv.evaluateJavascript("(" + TEXT_EDIT_FN + ")(0," + JSONObject.quote(p) + ");") { next() }
     }
 
     @Deprecated("Deprecated in Java")
