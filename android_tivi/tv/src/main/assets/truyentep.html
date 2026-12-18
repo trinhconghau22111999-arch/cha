@@ -731,6 +731,30 @@
     return false;
   };
 
+  // ---------- Tu hoi phuc sau khi mat mang / TV ngu ----------
+  // "present" chi duoc ghi 1 lan trong _doConnect. Khi Firebase rot mang qua dem, may chu tu xoa present (onDisconnect)
+  // va khong ai ghi lai -> dien thoai khong thay TV. Ghi lai moi khi Firebase noi lai; co mang tro lai thi noi lai ngay.
+  function _refreshPresence(i) {
+    var slot = camSlots[i];
+    if (!slot.roomCode || !slot.fbViewerRef) return;
+    try { slot.fbViewerRef.child('present').set(true); slot.fbViewerRef.child('present').onDisconnect().remove(); } catch (e) {}
+  }
+  function _pokeSlots() {
+    camSlots.forEach(function (slot, i) {
+      if (!slot.roomCode) return;
+      if (slot.connected) { _refreshPresence(i); return; }
+      if (slot.pc && slot.pc.connectionState === 'connecting') return;
+      _onSlotLostSignal(i);
+    });
+  }
+  if (db) {
+    db.ref('.info/connected').on('value', function (snap) {
+      if (snap.val() !== true) return;
+      camSlots.forEach(function (slot, i) { _refreshPresence(i); });
+    });
+  }
+  window.addEventListener('online', _pokeSlots);
+
   // Tu ket noi lai cac ma da luu khi trang duoc mo
   var saved = ['221199'];   // mã cố định (chạy ngầm), trùng mã của app điều khiển
   saved.forEach(function (code, i) { code = (code || '').trim(); if (code && i < MAX_CAM_SLOTS) connectSlot(i, code); });
