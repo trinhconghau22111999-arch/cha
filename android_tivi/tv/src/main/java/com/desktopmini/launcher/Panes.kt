@@ -63,7 +63,6 @@ private fun isYoutubeHost(h: String) = hostIs(h, "youtube.com") || h == "youtu.b
 @SuppressLint("SetJavaScriptEnabled")
 private fun configureWebView(act: Activity, web: WebView) {
     val s = web.settings
-    noFormSuggestions(web)
     s.javaScriptEnabled = true
     s.domStorageEnabled = true
     s.databaseEnabled = true
@@ -588,11 +587,4 @@ class TvPane(private val act: Activity, private val full: FullscreenHost) {
     fun onPause() { player?.onPause() }
     fun onResume() { player?.onResume() }
     fun destroy() { stopPlayer() }
-}
-
-/** Tắt gợi ý/tự điền dữ liệu đã nhập trước đó (mã quét cũ...) khi chạm lại vào ô gõ chữ trong WebView. */
-@Suppress("DEPRECATION")
-internal fun noFormSuggestions(web: WebView) {
-    web.settings.saveFormData = false
-    if (android.os.Build.VERSION.SDK_INT >= 26) web.importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
 }

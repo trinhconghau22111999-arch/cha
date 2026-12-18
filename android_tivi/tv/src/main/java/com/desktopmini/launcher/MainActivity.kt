@@ -1904,36 +1904,33 @@ class MainActivity : Activity(), FullscreenHost {
         }
     }
 
-    /** Bắn phím Enter thật (đủ downTime/eventTime) vào WebView, đảm bảo WebView đang giữ focus. */
     private fun pressEnter(wv: WebView) {
-        if (!wv.hasFocus()) wv.requestFocus()
-        val t = android.os.SystemClock.uptimeMillis()
-        wv.dispatchKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, 0))
-        wv.dispatchKeyEvent(KeyEvent(t, android.os.SystemClock.uptimeMillis(), KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0))
+        wv.requestFocus()
+        wv.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+        wv.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
     }
 
     /**
-     * Chèn lần lượt parts[i] rồi Enter (nếu không phải đoạn cuối). Chờ JS chèn xong mới Enter để đúng thứ tự;
-     * nếu callback của JS không về (trang đang tải/chuyển trang) thì sau TEXT_JS_TIMEOUT_MS vẫn Enter và đi tiếp,
-     * không để cả hàng đứng im.
+     * Chèn lần lượt parts[i] rồi Enter (nếu không phải đoạn cuối), như cũ. Chỉ khác: chạy trong hàng đợi, xong mới tới mã sau.
+     * Nếu callback của JS không về sau TEXT_JS_TIMEOUT_MS thì bỏ Enter của đoạn này và nhả hàng đợi (chỉ để hàng đợi không bị kẹt).
      */
     private fun runTextAndEnter(wv: WebView, parts: List<String>, i: Int, done: () -> Unit) {
         if (i >= parts.size) { done(); return }
         var fired = false
         var watchdog: Runnable? = null
-        val next = {
+        val next = { enter: Boolean ->
             if (!fired) {
                 fired = true
                 watchdog?.let { ui.removeCallbacks(it) }
-                if (i < parts.size - 1) pressEnter(wv)
+                if (enter && i < parts.size - 1) pressEnter(wv)
                 ui.postDelayed({ runTextAndEnter(wv, parts, i + 1, done) }, 30)
             }
         }
         val p = parts[i]
-        if (p.isEmpty()) { next(); return }
-        watchdog = Runnable { next() }
+        if (p.isEmpty()) { next(true); return }
+        watchdog = Runnable { next(false) }
         ui.postDelayed(watchdog, TEXT_JS_TIMEOUT_MS)
-        wv.evaluateJavascript("(" + TEXT_EDIT_FN + ")(0," + JSONObject.quote(p) + ");") { next() }
+        wv.evaluateJavascript("(" + TEXT_EDIT_FN + ")(0," + JSONObject.quote(p) + ");") { next(true) }
     }
 
     @Deprecated("Deprecated in Java")

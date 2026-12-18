@@ -668,7 +668,6 @@ class BrowserHost(private val act: Activity, private val onClose: () -> Unit) : 
     private fun createConfiguredWebView(): WebView {
         val wv = WebView(this)
         val s = wv.settings
-        noFormSuggestions(wv)
         s.javaScriptEnabled = true
         s.domStorageEnabled = true
         s.databaseEnabled = true
