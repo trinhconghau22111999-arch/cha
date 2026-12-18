@@ -65,6 +65,7 @@ class NotesPane(private val act: Activity) {
         web.setBackgroundColor(Color.TRANSPARENT)
         val s = web.settings
         s.javaScriptEnabled = true
+        noFormSuggestions(web)
         s.domStorageEnabled = true
         web.addJavascriptInterface(Bridge(), "AndroidNote")
         web.webViewClient = object : WebViewClient() {}
