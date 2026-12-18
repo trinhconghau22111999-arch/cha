@@ -669,6 +669,9 @@ class BrowserHost(private val act: Activity, private val onClose: () -> Unit) : 
         val wv = WebView(this)
         val s = wv.settings
         s.javaScriptEnabled = true
+        // Tắt gợi ý/tự điền dữ liệu đã nhập trước đó (mã quét cũ...) khi chạm lại vào ô gõ chữ.
+        @Suppress("DEPRECATION") run { s.saveFormData = false }
+        if (Build.VERSION.SDK_INT >= 26) wv.importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         s.domStorageEnabled = true
         s.databaseEnabled = true
         s.mediaPlaybackRequiresUserGesture = false
